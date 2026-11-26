@@ -35,6 +35,7 @@ READONLY_LEDGER_SHEETS = (
 class Settings:
     gemini_api_key: str
     gemini_model: str
+    gemini_models: tuple[str, ...]
     gemini_use_search_grounding: bool
     telegram_bot_token: str
     telegram_chat_id: str
@@ -44,10 +45,26 @@ class Settings:
     premarket_archive_base_url: str
 
 
+def _parse_model_list(primary_raw: str, fallback_raw: str) -> tuple[str, ...]:
+    combined = f"{primary_raw},{fallback_raw}"
+    seen: list[str] = []
+    for item in combined.split(","):
+        m = item.strip()
+        if m and m not in seen:
+            seen.append(m)
+    if not seen:
+        seen = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    return tuple(seen)
+
+
 def load_settings() -> Settings:
+    primary_raw = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    fallback_raw = os.getenv("GEMINI_FALLBACK_MODELS", "gemini-2.5-flash-lite").strip()
+    models = _parse_model_list(primary_raw, fallback_raw)
     return Settings(
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-pro").strip() or "gemini-2.5-pro",
+        gemini_model=models[0],
+        gemini_models=models,
         gemini_use_search_grounding=os.getenv("GEMINI_USE_SEARCH_GROUNDING", "true").lower() == "true",
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
