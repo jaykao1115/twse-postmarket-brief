@@ -1,0 +1,89 @@
+name: Daily TWSE Post-Market Review (18:00 TST)
+
+on:
+  schedule:
+    # 週一至週五 18:00 台灣時間 (UTC+8) = 10:00 UTC
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: '指定日期 (YYYY-MM-DD，留空為台北今日)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Dry-run（僅產出不發 Telegram）'
+        type: boolean
+        default: false
+      sample_mode:
+        description: 'Sample 驗證模式（不呼叫 Gemini API）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  run-postmarket-review:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Taipei
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-pro' }}
+      GEMINI_USE_SEARCH_GROUNDING: ${{ vars.GEMINI_USE_SEARCH_GROUNDING || 'true' }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GOOGLE_SHEET_ID: ${{ vars.GOOGLE_SHEET_ID || '11Pi44HdIPnsGUYsditSR6vJKDHpK2adDD95bH-zvpQY' }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+      PREMARKET_ARCHIVE_BASE_URL: ${{ vars.PREMARKET_ARCHIVE_BASE_URL || 'https://raw.githubusercontent.com/jaykao1115/twse-premarket-brief/main/reports' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install CJK fonts & PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk poppler-utils
+
+      - name: Install Python dependencies & Playwright Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Run Post-Market Review pipeline
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.target_date }}" ]; then
+            ARGS="$ARGS --date ${{ github.event.inputs.target_date }}"
+          fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ "${{ github.event.inputs.sample_mode }}" = "true" ]; then
+            ARGS="$ARGS --sample"
+          fi
+          python -m src.main $ARGS
+
+      - name: Upload daily review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: twse-postmarket-brief-${{ github.run_id }}
+          path: reports/
+          retention-days: 30
+
+      - name: Commit & archive reviews to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(postmarket): archive daily review $(date +%Y-%m-%d)"
+            git push
+          fi
