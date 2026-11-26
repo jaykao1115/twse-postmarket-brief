@@ -1,0 +1,229 @@
+{
+  "target_date": "2026-11-27",
+  "collected_at_taipei": "2026-11-27 04:02:19 Asia/Taipei",
+  "twse_fmtqik": {
+    "status": "已收盤",
+    "source": "TWSE FMTQIK",
+    "source_url": "https://www.twse.com.tw/zh/trading/historical/fmtqik.html",
+    "latest": {
+      "date": "2026-11-26",
+      "trade_volume_shares": 11760283963.0,
+      "trade_value_billion_twd": 8453.37,
+      "transactions": 3717271.0,
+      "taiex_close": 39151.81,
+      "taiex_change": 956.38
+    },
+    "prev_day_value_billion_twd": 12297.62,
+    "avg_5d_value_billion_twd": 9113.42,
+    "avg_20d_value_billion_twd": 9756.52
+  },
+  "twse_mi_index": {
+    "status": "已收盤",
+    "date": "20261126",
+    "source": "TWSE MI_INDEX",
+    "market_breadth_common_stocks": {
+      "up": 974,
+      "down": 84,
+      "flat": 34,
+      "limit_up": 0,
+      "limit_down": 0
+    },
+    "top_strong_sectors_5": [
+      {
+        "name": "特選大蘋果報酬正向兩倍指數",
+        "close": 111575.31,
+        "points": 12550.19,
+        "change_pct": 12.67
+      },
+      {
+        "name": "電子零組件類指數",
+        "close": 619.47,
+        "points": 47.53,
+        "change_pct": 8.31
+      },
+      {
+        "name": "電子零組件類報酬指數",
+        "close": 1262.36,
+        "points": 96.85,
+        "change_pct": 8.31
+      },
+      {
+        "name": "電腦及週邊設備類指數",
+        "close": 370.51,
+        "points": 24.91,
+        "change_pct": 7.21
+      },
+      {
+        "name": "電腦及週邊設備類報酬指數",
+        "close": 939.1,
+        "points": 63.15,
+        "change_pct": 7.21
+      }
+    ],
+    "top_weak_sectors_5": [
+      {
+        "name": "特選大蘋果報酬反向一倍指數",
+        "close": 1288.64,
+        "points": -87.18,
+        "change_pct": -6.34
+      },
+      {
+        "name": "金融類日報酬反向一倍指數",
+        "close": 2055.63,
+        "points": -53.11,
+        "change_pct": -2.52
+      },
+      {
+        "name": "臺指反向一倍指數",
+        "close": 1408.73,
+        "points": -36.18,
+        "change_pct": -2.5
+      },
+      {
+        "name": "電子類反向指數",
+        "close": 882.32,
+        "points": -21.6,
+        "change_pct": -2.39
+      },
+      {
+        "name": "玻璃陶瓷類報酬指數",
+        "close": 178.32,
+        "points": -0.04,
+        "change_pct": -0.02
+      }
+    ],
+    "semiconductor_sector": [
+      {
+        "name": "臺灣半導體收益指數",
+        "close": 12749.95,
+        "points": 443.41,
+        "change_pct": 3.6
+      },
+      {
+        "name": "臺灣半導體收益報酬指數",
+        "close": 15002.97,
+        "points": 521.76,
+        "change_pct": 3.6
+      },
+      {
+        "name": "臺灣全市場半導體指數",
+        "close": 16033.77,
+        "points": 462.83,
+        "change_pct": 2.97
+      },
+      {
+        "name": "臺灣全市場半導體報酬指數",
+        "close": 19438.24,
+        "points": 561.11,
+        "change_pct": 2.97
+      },
+      {
+        "name": "臺灣全市場半導體精選30指數",
+        "close": 12706.05,
+        "points": 327.28,
+        "change_pct": 2.64
+      },
+      {
+        "name": "臺灣全市場半導體精選30報酬指數",
+        "close": 15096.04,
+        "points": 388.85,
+        "change_pct": 2.64
+      },
+      {
+        "name": "半導體類指數",
+        "close": 1329.89,
+        "points": 9.26,
+        "change_pct": 0.7
+      },
+      {
+        "name": "半導體類報酬指數",
+        "close": 2551.25,
+        "points": 17.78,
+        "change_pct": 0.7
+      }
+    ],
+    "tsmc_2330": {
+      "code": "2330",
+      "name": "台積電",
+      "date": "20261126",
+      "open": 2150.0,
+      "high": 2170.0,
+      "low": 2120.0,
+      "close": 2145.0,
+      "change": -5.0,
+      "change_pct": -0.23,
+      "volume_lots": 45892.7
+    },
+    "watchlist_official_ohlc": {
+      "2330": {
+        "code": "2330",
+        "name": "台積電",
+        "date": "20261126",
+        "open": 2150.0,
+        "high": 2170.0,
+        "low": 2120.0,
+        "close": 2145.0,
+        "change": -5.0,
+        "change_pct": -0.23,
+        "volume_lots": 45892.7
+      }
+    }
+  },
+  "twse_institutional_bfi82u": {
+    "status": "已收盤",
+    "date": "20261126",
+    "source": "TWSE BFI82U",
+    "source_url": "https://www.twse.com.tw/zh/trading/foreign/bfi82u.html",
+    "summary": [
+      {
+        "institution": "自營商(自行買賣)",
+        "buy_billion_twd": 97.86,
+        "sell_billion_twd": 57.82,
+        "net_billion_twd": 40.03
+      },
+      {
+        "institution": "自營商(避險)",
+        "buy_billion_twd": 415.2,
+        "sell_billion_twd": 326.59,
+        "net_billion_twd": 88.62
+      },
+      {
+        "institution": "投信",
+        "buy_billion_twd": 454.41,
+        "sell_billion_twd": 242.28,
+        "net_billion_twd": 212.13
+      },
+      {
+        "institution": "外資及陸資(不含外資自營商)",
+        "buy_billion_twd": 3094.66,
+        "sell_billion_twd": 3586.47,
+        "net_billion_twd": -491.81
+      },
+      {
+        "institution": "外資自營商",
+        "buy_billion_twd": 0.0,
+        "sell_billion_twd": 0.0,
+        "net_billion_twd": 0.0
+      },
+      {
+        "institution": "合計",
+        "buy_billion_twd": 4062.13,
+        "sell_billion_twd": 4213.16,
+        "net_billion_twd": -151.03
+      }
+    ]
+  },
+  "tpex_close": {
+    "status": "已收盤",
+    "source": "TPEx OpenAPI tpex_index",
+    "source_url": "https://www.tpex.org.tw/",
+    "latest": {
+      "Date": "20261126",
+      "Open": "278.31",
+      "High": "290.64",
+      "Low": "278.31",
+      "Close": "289.84",
+      "Change": "13.87"
+    }
+  }
+}
