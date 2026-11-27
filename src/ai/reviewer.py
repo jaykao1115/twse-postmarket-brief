@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import ssl
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -14,19 +15,51 @@ from src.config import DISCLAIMER_TEXT, PROMPT_PATH, STANDARD_HIT_LABELS, Settin
 
 def _extract_json_block(text: str) -> dict[str, Any]:
     cleaned = text.strip()
-    m = re.search(r"```json\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
+    if not cleaned:
+        raise ValueError("模型回傳空白文字")
+
+    candidates: list[str] = []
+
+    fence_match = re.match(
+        r"^```(?:json)?\s*\n?(.*)\n?\s*```$",
+        cleaned,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    if fence_match:
+        candidates.append(fence_match.group(1).strip())
+
+    # 直接嘗試原文，避免 responseMimeType=application/json 時誤抓 markdown_report 內嵌的 ```json 區塊
+    candidates.append(cleaned)
+
+    m = re.search(r"```json\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
     if m:
-        cleaned = m.group(1)
-    else:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start >= 0 and end > start:
-            cleaned = cleaned[start : end + 1]
-    try:
-        return json.loads(cleaned, strict=False)
-    except json.JSONDecodeError:
-        sanitized = re.sub(r'\\(?!["\\/bfnrtu])', r"\\\\", cleaned)
-        return json.loads(sanitized, strict=False)
+        candidates.append(m.group(1).strip())
+
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start >= 0 and end > start:
+        candidates.append(cleaned[start : end + 1].strip())
+
+    last_err: Exception | None = None
+    seen: set[str] = set()
+    for cand in candidates:
+        if not cand or cand in seen:
+            continue
+        seen.add(cand)
+        # 修正模型於 Markdown 字串內未雙重跳脫的單斜線（例如 \$、\_、\(）
+        sanitized = re.sub(r'\\(?!["\\/bfnrtu])', r"\\\\", cand)
+        attempts = (cand,) if sanitized == cand else (cand, sanitized)
+        for attempt_str in attempts:
+            try:
+                parsed = json.loads(attempt_str, strict=False)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError as exc:
+                last_err = exc
+
+    if last_err is not None:
+        raise last_err
+    raise ValueError("無法從模型回應解析出合法 JSON 物件")
 
 
 def build_review_prompt(
@@ -100,9 +133,6 @@ def build_review_prompt(
     )
 
 
-import time
-
-
 def _call_gemini_once(
     api_key: str,
     model_name: str,
@@ -115,7 +145,7 @@ def _call_gemini_once(
     )
     gen_cfg: dict[str, Any] = {
         "temperature": 0.2,
-        "maxOutputTokens": 16384,
+        "maxOutputTokens": 65536,
     }
     if not use_grounding:
         gen_cfg["responseMimeType"] = "application/json"
@@ -134,8 +164,47 @@ def _call_gemini_once(
         method="POST",
     )
     ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=180, context=ctx) as resp:
+    with urllib.request.urlopen(req, timeout=240, context=ctx) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _parse_gemini_response(payload: dict[str, Any], label: str) -> dict[str, Any]:
+    candidates = payload.get("candidates") or []
+    if not candidates:
+        raise ValueError(
+            f"Gemini API 無回傳候選內容：{json.dumps(payload, ensure_ascii=False)[:400]}"
+        )
+
+    candidate = candidates[0] if isinstance(candidates[0], dict) else {}
+    finish_reason = candidate.get("finishReason", "UNKNOWN")
+    usage = payload.get("usageMetadata") or {}
+    usage_note = ""
+    if isinstance(usage, dict) and usage:
+        cand_tokens = usage.get("candidatesTokenCount")
+        thought_tokens = usage.get("thoughtsTokenCount")
+        usage_note = f" (candidatesTokens={cand_tokens}, thoughtsTokens={thought_tokens})"
+    print(f"  ℹ️ [{label}] finishReason={finish_reason}{usage_note}")
+
+    parts = (candidate.get("content") or {}).get("parts") or []
+    text_parts = [
+        part.get("text", "")
+        for part in parts
+        if isinstance(part, dict)
+        and part.get("thought") is not True
+        and isinstance(part.get("text"), str)
+    ]
+    full_text = "\n".join(text_parts).strip()
+    if not full_text:
+        raise ValueError(
+            f"模型回傳空白內容（排除思考段落後為空，finishReason={finish_reason}, parts={len(parts)}）"
+        )
+
+    result = _extract_json_block(full_text)
+    if not result.get("markdown_report") or not isinstance(result.get("mobile_card"), dict):
+        raise ValueError(
+            f"JSON 缺少必要欄位 markdown_report 或 mobile_card（keys={list(result.keys())}, finishReason={finish_reason}）"
+        )
+    return result
 
 
 def generate_postmarket_review(
@@ -154,10 +223,11 @@ def generate_postmarket_review(
     grounding_modes = [True, False] if settings.gemini_use_search_grounding else [False]
 
     errors_log: list[str] = []
-    payload: dict[str, Any] | None = None
+    result: dict[str, Any] | None = None
     used_model = ""
 
     for model_name in models:
+        skip_model = False
         for use_grounding in grounding_modes:
             mode_label = "with_search" if use_grounding else "no_search"
             for attempt in (1, 2):
@@ -166,6 +236,7 @@ def generate_postmarket_review(
                     payload = _call_gemini_once(
                         settings.gemini_api_key, model_name, prompt_text, use_grounding
                     )
+                    result = _parse_gemini_response(payload, f"{model_name}/{mode_label}")
                     used_model = f"{model_name} ({mode_label})"
                     break
                 except urllib.error.HTTPError as exc:
@@ -174,36 +245,33 @@ def generate_postmarket_review(
                     print(f"  ⚠️ {msg}")
                     errors_log.append(msg)
                     if exc.code == 404:
+                        skip_model = True
                         break
                     if exc.code in (429, 503) and attempt == 1:
                         time.sleep(8)
                         continue
+                    break
+                except (ValueError, json.JSONDecodeError) as exc:
+                    msg = f"[{model_name}/{mode_label} #{attempt}] 回應解析失敗，切換下一個備援模型重試：{exc}"
+                    print(f"  ⚠️ {msg}")
+                    errors_log.append(msg)
                     break
                 except Exception as exc:
                     msg = f"[{model_name}/{mode_label} #{attempt}] {exc}"
                     print(f"  ⚠️ {msg}")
                     errors_log.append(msg)
                     break
-            if payload is not None:
+            if result is not None or skip_model:
                 break
-            if errors_log and "HTTP 404:" in errors_log[-1]:
-                break
-        if payload is not None:
+        if result is not None:
             break
 
-    if payload is None:
+    if result is None:
         raise RuntimeError(
-            "所有 Gemini 模型均呼叫失敗：\n" + "\n---\n".join(errors_log)
+            "所有 Gemini 模型均呼叫或解析失敗：\n" + "\n---\n".join(errors_log)
         )
 
-    print(f"  ✅ Gemini 回應成功，使用模型：{used_model}")
-    candidates = payload.get("candidates") or []
-    if not candidates:
-        raise RuntimeError(f"Gemini API 無回傳候選內容：{json.dumps(payload, ensure_ascii=False)[:400]}")
-
-    parts = candidates[0].get("content", {}).get("parts", [])
-    full_text = "\n".join(p.get("text", "") for p in parts if "text" in p)
-    result = _extract_json_block(full_text)
+    print(f"  ✅ Gemini 回應並解析成功，使用模型：{used_model}")
 
     md = str(result.get("markdown_report", "")).strip()
     if DISCLAIMER_TEXT not in md:
