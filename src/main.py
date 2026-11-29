@@ -16,6 +16,7 @@ from src.notifiers.gdrive import upload_to_gdrive
 from src.notifiers.telegram import send_telegram_review
 from src.pdf.renderer import render_mobile_pdf
 from src.pdf.verifier import verify_mobile_pdf
+from src.quant.auditor import audit_premarket_watchlist, generate_next_day_candidates
 
 
 def parse_args() -> argparse.Namespace:
@@ -43,7 +44,8 @@ def _extract_watchlist_codes(premarket: dict) -> set[str]:
     codes: set[str] = set()
     for key in ("swing", "daytrade", "broker", "dedup_codes"):
         for c in wl.get(key) or []:
-            s = str(c).strip()
+            raw = c.get("code") if isinstance(c, dict) else c
+            s = str(raw or "").strip()
             if s.isdigit() and len(s) == 4:
                 codes.add(s)
     return codes
@@ -70,16 +72,47 @@ def main() -> int:
         close_facts = {
             "target_date": target_date,
             "collected_at_taipei": taipei_now().strftime("%Y-%m-%d %H:%M:%S Asia/Taipei"),
+            "is_stale_date": False,
+            "stale_sources": [],
             "mode": "sample_offline",
         }
+        market_snapshot: dict = {}
     else:
         close_facts = collect_all_postmarket_facts(target_date, wl_codes)
+        market_snapshot = close_facts.pop("_market_snapshot", {})
+
+    audit_metrics = audit_premarket_watchlist(
+        target_date=target_date,
+        premarket=premarket,
+        close_facts=close_facts,
+        market_snapshot=market_snapshot,
+    )
+    next_day_candidates = generate_next_day_candidates(
+        target_date=target_date,
+        close_facts=close_facts,
+        market_snapshot=market_snapshot,
+    )
 
     print("[3/6] 執行盤後逐項檢討與紅隊反向自檢...")
     if args.sample:
-        review = build_verification_sample(target_date, premarket, close_facts, ledger)
+        review = build_verification_sample(
+            target_date,
+            premarket,
+            close_facts,
+            ledger,
+            audit_metrics=audit_metrics,
+            next_day_candidates=next_day_candidates,
+        )
     else:
-        review = generate_postmarket_review(settings, target_date, premarket, close_facts, ledger)
+        review = generate_postmarket_review(
+            settings,
+            target_date,
+            premarket,
+            close_facts,
+            ledger,
+            audit_metrics=audit_metrics,
+            next_day_candidates=next_day_candidates,
+        )
 
     print("[4/6] 於暫存區渲染單頁直式 9:16 手機版 PDF 並執行嚴格驗證...")
     scratch_pdf = scratch_dir / names["pdf"]
@@ -105,11 +138,21 @@ def main() -> int:
     final_md = out_dir / names["markdown"]
     final_pdf = out_dir / names["pdf"]
     final_facts = out_dir / names["close_facts_json"]
+    final_audit = out_dir / names["audit_metrics_json"]
+    final_candidates = out_dir / names["candidates_json"]
 
     final_md.write_text(review["markdown_report"], encoding="utf-8")
     shutil.copy2(scratch_pdf, final_pdf)
     final_facts.write_text(
         json.dumps(close_facts, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    final_audit.write_text(
+        json.dumps(audit_metrics, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    final_candidates.write_text(
+        json.dumps(next_day_candidates, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
@@ -119,6 +162,8 @@ def main() -> int:
                 "date": target_date,
                 "markdown": f"{target_date}/{names['markdown']}",
                 "pdf": f"{target_date}/{names['pdf']}",
+                "audit_metrics": f"{target_date}/{names['audit_metrics_json']}",
+                "candidates": f"{target_date}/{names['candidates_json']}",
                 "verified": verify_info,
             },
             ensure_ascii=False,
@@ -142,7 +187,13 @@ def main() -> int:
         )
         print("Telegram 推播狀態:", json.dumps(tg_res, ensure_ascii=False))
 
-    print(f"✅ 盤後檢討交付完成：\n  - {final_md}\n  - {final_pdf}")
+    print(
+        f"✅ 盤後檢討交付完成：\n"
+        f"  - {final_md}\n"
+        f"  - {final_pdf}\n"
+        f"  - {final_audit}\n"
+        f"  - {final_candidates}"
+    )
     return 0
 
 

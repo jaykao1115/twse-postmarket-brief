@@ -88,4 +88,6 @@ def output_filenames(target_date: str) -> dict[str, str]:
         "markdown": f"台股盤後檢討_{target_date}.md",
         "pdf": f"台股盤後檢討_{target_date}_手機版.pdf",
         "close_facts_json": f"twse_close_facts_{target_date}.json",
+        "audit_metrics_json": f"audit_metrics_{target_date}.json",
+        "candidates_json": f"postmarket_candidates_{target_date}.json",
     }
