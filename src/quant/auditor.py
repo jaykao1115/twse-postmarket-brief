@@ -153,12 +153,67 @@ def _safe_float(val: Any) -> float | None:
         return None
 
 
+NON_COMMON_CATEGORIES: frozenset[str] = frozenset(
+    {
+        "ETF",
+        "ETN",
+        "上櫃ETF",
+        "上櫃指數股票型基金(ETF)",
+        "存託憑證",
+        "受益證券",
+        "特別股",
+        "Index",
+        "大盤",
+    }
+)
+
+FINANCIAL_CATEGORIES: frozenset[str] = frozenset(
+    {
+        "金融保險",
+        "金融保險業",
+        "金融業",
+    }
+)
+
+KNOWN_FINANCIAL_CODES: frozenset[str] = frozenset(
+    {
+        "2801", "2807", "2809", "2812", "2816", "2820", "2823", "2827",
+        "2831", "2832", "2833", "2834", "2836", "2837", "2838", "2845",
+        "2847", "2849", "2850", "2851", "2852", "2854", "2855", "2856",
+        "2867", "2880", "2881", "2882", "2883", "2884", "2885", "2886",
+        "2887", "2888", "2889", "2890", "2891", "2892", "2897",
+        "5854", "5876", "5880",
+        "6004", "6005", "6012", "6024",
+    }
+)
+
+NON_FINANCIAL_28_58_EXCEPTIONS: frozenset[str] = frozenset({"2841", "5871"})
+
+
+def is_common_stock(code: str, industry: str | None = None) -> bool:
+    """檢查是否為台股 4 碼普通股（排除 ETF 00xx、TDR 91xx 與非普通股類別）。"""
+    c = str(code or "").strip()
+    if not COMMON_STOCK_RE.match(c):
+        return False
+    if c.startswith("91"):
+        return False
+    cat = str(industry or "").strip()
+    if cat and cat in NON_COMMON_CATEGORIES:
+        return False
+    return True
+
+
 def _is_financial(code: str, industry: str | None = None) -> bool:
-    if code.startswith(("28", "58")):
+    """檢查是否為金融股（對齊 twse_quant.config，保留 2841/5871 非金融例外）。"""
+    c = str(code or "").strip()
+    cat = str(industry or "").strip()
+    if cat and (cat in FINANCIAL_CATEGORIES or "金融" in cat):
         return True
-    if industry and "金融" in industry:
+    if c in NON_FINANCIAL_28_58_EXCEPTIONS:
+        return False
+    if c in KNOWN_FINANCIAL_CODES:
         return True
-    return False
+    return c.startswith(("28", "58"))
 
 
 def _rank_gaussian(values: dict[str, float]) -> dict[str, float]:
@@ -529,13 +584,13 @@ def generate_next_day_candidates(
     # 建立符合基礎共通護欄之候選池
     base_pool: dict[str, dict[str, Any]] = {}
     for code, rec in stocks_map.items():
-        if not COMMON_STOCK_RE.match(code):
+        hist = hist_stocks.get(code) or {}
+        industry = str(hist.get("industry_category") or rec.get("industry_category") or "")
+        if not is_common_stock(code, industry):
             continue
         close_px = _safe_float(rec.get("close"))
         if close_px is None or close_px <= 0 or close_px > max_price:
             continue
-        hist = hist_stocks.get(code) or {}
-        industry = str(hist.get("industry_category") or rec.get("industry_category") or "")
         if exclude_financials and _is_financial(code, industry):
             continue
         if exclude_punish and code in punish_codes:
@@ -711,10 +766,14 @@ def generate_next_day_candidates(
                 inst_adv = item["inst_net_val"] / adv
             ft_cons = _safe_float(h.get("ft_consensus_strength"))
             if ft_cons is None:
-                if item["foreign_net_val"] > 0 and item["trust_net_val"] > 0:
-                    ft_cons = (item["foreign_net_val"] + item["trust_net_val"]) / adv
+                f_val = item["foreign_net_val"]
+                t_val = item["trust_net_val"]
+                if f_val > 0 and t_val > 0:
+                    ft_cons = min(f_val, t_val) / adv
+                elif f_val < 0 and t_val < 0:
+                    ft_cons = max(f_val, t_val) / adv
                 else:
-                    ft_cons = min(item["foreign_net_val"], item["trust_net_val"]) / adv
+                    ft_cons = 0.0
             vol_surge = _safe_float(h.get("vol_surge_20d"))
             if vol_surge is None:
                 vol_surge = item["turnover_twd"] / adv

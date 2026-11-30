@@ -350,3 +350,40 @@ def test_parse_t86_mi_margn_bwibbu_twtb4u_punish_notice() -> None:
         ],
     }
     assert twse_close.parse_notice_recent(notice_payload, "2026-11-27") == {"2317"}
+
+
+def test_parse_punish_active_fullwidth_tilde_real_twse_format() -> None:
+    """Regression test: official TWSE punish JSON uses full-width tilde '～' (\uff5e)."""
+    punish_payload = {
+        "stat": "OK",
+        "data": [
+            ["1", "115/11/24", "3450", "聯鈞", "5", "處置", "115/11/25～115/12/01"],
+            ["2", "115/11/05", "2382", "廣達", "5", "處置", "115/11/06～115/11/19"],
+            ["3", "115/11/24", "6239", "力成", "5", "處置", "115/11/25~115/12/01"],
+            ["4", "115/11/24", "3017", "奇鋐", "5", "處置", "115.11.25至115.12.01"],
+            ["5", "115/11/28", "2454", "聯發科", "5", "處置", "115/11/30～115/12/11"],
+            ["6", "115/11/24", "030852", "某權證", "5", "處置", "115/11/25～115/12/01"],
+        ],
+    }
+    active = twse_close.parse_punish_active(punish_payload, "2026-11-27")
+    assert active == {"3450", "6239", "3017"}
+    assert "2382" not in active
+    assert "2454" not in active
+    assert "030852" not in active
+
+
+def test_fetch_t86_rejects_future_payload_date_and_falls_back(monkeypatch: Any) -> None:
+    """若 T86 payload 日期晚於請求日（未來資料），必須拒收並回退到前一交易日。"""
+    row = ["2317", "鴻海", "1000", "500", "500,000", "100", "50", "50,000", "200", "100",
+           "100,000", "-20,000", "0", "0", "0", "0", "0", "0", "630,000"]
+    base = {"stat": "OK", "data": [row]}
+
+    def fake_get(url: str, timeout: int = 20) -> Any:
+        if "date=20261127" in url:
+            return {**base, "date": "20261130"}  # 未來日期（誤導 payload）
+        return {**base, "date": "20261126"}
+
+    monkeypatch.setattr(twse_close, "_http_get_json", fake_get)
+    res = twse_close.fetch_twse_t86_per_stock(datetime(2026, 11, 27, tzinfo=TAIPEI_TZ))
+    assert res["data_date"] == "2026-11-26"
+    assert res["is_stale_date"] is True

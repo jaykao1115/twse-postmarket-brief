@@ -225,3 +225,136 @@ def test_next_day_candidates_with_history_panel_20d() -> None:
     assert len(res["daytrade"]["candidates"]) == 3
     assert res["daytrade"]["candidates"][0]["code"] == "1501"
     assert all(c["score"] >= 0.85 for c in res["daytrade"]["candidates"])
+
+
+def test_common_stock_tdr_and_financial_guardrail_parity() -> None:
+    """Confirm 9103/9105 (TDR) and 6005 (securities) are excluded, while 5871 (non-financial exception) is allowed."""
+    from src.quant.auditor import _is_financial, is_common_stock
+
+    assert is_common_stock("2317") is True
+    assert is_common_stock("5871") is True
+    assert is_common_stock("0050") is False
+    assert is_common_stock("9103") is False
+    assert is_common_stock("9105") is False
+    assert is_common_stock("2317", "存託憑證") is False
+    assert is_common_stock("2317", "ETF") is False
+
+    assert _is_financial("2881") is True
+    assert _is_financial("6005") is True
+    assert _is_financial("6024") is True
+    assert _is_financial("5871") is False
+    assert _is_financial("2841") is False
+    assert _is_financial("5871", "其他業") is False
+    assert _is_financial("1234", "金融保險業") is True
+
+    close_facts, snapshot = _build_synthetic_snapshot(n_valid=15)
+    # Inject 9103 (TDR), 9105 (TDR), 6005 (securities/financial), and 5871 (non-financial exception)
+    # Give all four ultra-strong single-day metrics so they would easily make Top-5 if not filtered
+    for code, name in [
+        ("9103", "美德醫療-DR"),
+        ("9105", "泰金寶-DR"),
+        ("6005", "群益證"),
+        ("5871", "中租-KY"),
+    ]:
+        snapshot["stocks"][code] = {
+            "code": code,
+            "name": name,
+            "open": 100.0,
+            "high": 105.0,
+            "low": 99.8,
+            "close": 104.5,
+            "prev_close": 100.0,
+            "turnover_twd": 500_000_000.0,
+            "is_limit_up_lock": False,
+        }
+        snapshot["t86"][code] = {
+            "foreign_net_shares": 3_000_000.0,
+            "trust_net_shares": 2_000_000.0,
+            "inst_total_net_shares": 5_000_000.0,
+        }
+        snapshot["twtb4u"][code] = {"daytrade_suspended": False}
+
+    res = generate_next_day_candidates("2026-11-27", close_facts, snapshot)
+    sw_codes = {c["code"] for c in res["swing"]["candidates"]}
+    dt_codes = {c["code"] for c in res["daytrade"]["candidates"]}
+    all_selected = sw_codes | dt_codes
+
+    assert "9103" not in all_selected
+    assert "9105" not in all_selected
+    assert "6005" not in all_selected
+    assert "5871" in sw_codes
+
+
+def test_ft_consensus_strength_matches_min_and_zero_on_disagreement() -> None:
+    """Confirm ft_consensus_strength uses min(f,t)/adv (both>0), max(f,t)/adv (both<0), and 0.0 on disagreement."""
+    close_facts, _ = _build_synthetic_snapshot(n_valid=1)
+    stocks: dict[str, Any] = {}
+    t86: dict[str, Any] = {}
+    twtb4u: dict[str, Any] = {}
+
+    # 12 identical-price/return/turnover stocks so only ft_consensus_strength differs among key test cases
+    # Put 5 high-ret stocks to absorb swing top-5, leaving our 7 test stocks in daytrade pool
+    for i in range(5):
+        code = f"{1601 + i}"
+        stocks[code] = {
+            "code": code,
+            "name": f"波段{i}",
+            "open": 100.0,
+            "high": 104.5,
+            "low": 100.0,
+            "close": 104.5,
+            "prev_close": 100.0,
+            "turnover_twd": 200_000_000.0,
+            "is_limit_up_lock": False,
+        }
+        t86[code] = {"foreign_net_shares": 500_000.0, "trust_net_shares": 500_000.0, "inst_total_net_shares": 1_000_000.0}
+        twtb4u[code] = {"daytrade_suspended": False}
+
+    # Daytrade pool: identical close=100, prev_close=100, turnover=200M, inst_total=200k shares (so inst_net_val_adv20 is identical!)
+    # Only foreign/trust split differs:
+    # - 1701: balanced consensus: f=+100k, t=+100k -> min(f,t)/adv = +0.05 (HIGHEST under min formula; sum=200k)
+    # - 1702: lopsided consensus: f=+190k, t=+10k  -> min(f,t)/adv = +0.005 (LOWER under min formula, even though sum=200k!)
+    # - 1703: disagreement:       f=+300k, t=-100k -> 0.0 (MUST beat both-negative, NOT be negative!)
+    # - 1704..1708: both negative: f=-100k, t=-100k -> max(f,t)/adv = -0.05 (but inst_total kept small negative)
+    dt_cases = [
+        ("1701", 100_000.0, 100_000.0, 200_000.0),   # min = +0.05
+        ("1702", 190_000.0, 10_000.0, 200_000.0),    # min = +0.005
+        ("1703", 300_000.0, -100_000.0, 200_000.0),  # disagreement -> 0.0
+        ("1704", -50_000.0, -50_000.0, -100_000.0),  # both neg -> -0.025
+        ("1705", -80_000.0, -80_000.0, -160_000.0),  # both neg -> -0.04
+        ("1706", -100_000.0, -100_000.0, -200_000.0),
+        ("1707", -120_000.0, -120_000.0, -240_000.0),
+        ("1708", -150_000.0, -150_000.0, -300_000.0),
+    ]
+    for code, f_sh, t_sh, tot_sh in dt_cases:
+        stocks[code] = {
+            "code": code,
+            "name": f"當沖{code}",
+            "open": 100.0,
+            "high": 101.0,
+            "low": 99.0,
+            "close": 100.0,
+            "prev_close": 100.0,
+            "turnover_twd": 200_000_000.0,
+            "is_limit_up_lock": False,
+        }
+        t86[code] = {"foreign_net_shares": f_sh, "trust_net_shares": t_sh, "inst_total_net_shares": tot_sh}
+        twtb4u[code] = {"daytrade_suspended": False}
+
+    # Lower min_score_threshold in a custom config so we can inspect exact factor z-scores for top-3
+    cfg = load_winning_strategy_config()
+    cfg["daytrade_strategy"]["anti_chase_filters"]["min_score_threshold"] = -5.0
+    res = generate_next_day_candidates(
+        "2026-11-27",
+        close_facts,
+        {"stocks": stocks, "t86": t86, "twtb4u": twtb4u, "punish_codes": set(), "notice_codes": set()},
+        strategy_config=cfg,
+    )
+    dt_cands = res["daytrade"]["candidates"]
+    assert [c["code"] for c in dt_cands] == ["1701", "1702", "1703"]
+    # 1701 (min=+0.05) MUST strictly beat 1702 (min=+0.005) on ft_consensus_strength (under old sum formula they tied!)
+    assert dt_cands[0]["factors"]["ft_consensus_strength"] > dt_cands[1]["factors"]["ft_consensus_strength"]
+    # 1702 (min=+0.005) MUST strictly beat 1703 (disagreement=0.0), and 1703 (0.0) MUST be > 0 in rank-Gaussian (above the 5 negatives)
+    assert dt_cands[1]["factors"]["ft_consensus_strength"] > dt_cands[2]["factors"]["ft_consensus_strength"]
+    assert dt_cands[2]["factors"]["ft_consensus_strength"] > 0.0
+

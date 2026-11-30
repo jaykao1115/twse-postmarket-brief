@@ -33,6 +33,12 @@ COMMON_STOCK_RE = re.compile(r"^[1-9]\d{3}$")
 POLLUTED_SECTOR_KEYWORDS = ("報酬指數", "兩倍槓桿", "槓桿", "反向", "報酬")
 
 
+def _is_common_stock_code(code: str) -> bool:
+    """檢查是否為台股 4 碼普通股代號（排除 ETF 00xx 與 TDR 91xx）。"""
+    c = str(code or "").strip()
+    return bool(COMMON_STOCK_RE.match(c)) and not c.startswith("91")
+
+
 def _http_get_json(url: str, timeout: int = 20) -> Any:
     req = urllib.request.Request(
         url,
@@ -362,7 +368,7 @@ def fetch_mi_index_close(
                             and signed_diff < 0
                         )
 
-                        is_common = bool(COMMON_STOCK_RE.match(code))
+                        is_common = _is_common_stock_code(code)
                         if is_common and not is_ex_div and signed_diff is not None:
                             if signed_diff > 0:
                                 fallback_breadth["up"] += 1
@@ -635,12 +641,19 @@ def parse_punish_active(payload: dict[str, Any], target_iso: str) -> set[str]:
         if not isinstance(r, list) or len(r) < 7:
             continue
         code = str(r[2]).strip()
-        period_str = str(r[6]).strip()
-        if not code or "~" not in period_str:
+        if not re.match(r"^\d{4}$", code):
             continue
-        parts = period_str.split("~", 1)
-        start_iso = _normalize_iso_date(parts[0].strip())
-        end_iso = _normalize_iso_date(parts[1].strip())
+        period_str = str(r[6]).strip()
+        if not period_str:
+            continue
+        m = re.search(
+            r"(\d{2,3}[./-]\d{1,2}[./-]\d{1,2})\s*[～~至-]\s*(\d{2,3}[./-]\d{1,2}[./-]\d{1,2})",
+            period_str,
+        )
+        if not m:
+            continue
+        start_iso = _normalize_iso_date(m.group(1))
+        end_iso = _normalize_iso_date(m.group(2))
         if start_iso and end_iso and start_iso <= target_iso <= end_iso:
             active.add(code)
     return active
@@ -684,8 +697,12 @@ def fetch_twse_t86_per_stock(
             parsed = parse_t86_per_stock(payload)
             if parsed:
                 data_date = _normalize_iso_date(payload.get("date", ymd)) or cursor.strftime("%Y-%m-%d")
+                if data_date > requested_date:
+                    # 防未來資料：payload 日期晚於請求日 → 拒收並回退前一日
+                    cursor -= timedelta(days=1)
+                    continue
                 is_stale_date = data_date != requested_date
-                common_rows = [v for k, v in parsed.items() if COMMON_STOCK_RE.match(k)]
+                common_rows = [v for k, v in parsed.items() if _is_common_stock_code(k)]
                 top_buy = sorted(common_rows, key=lambda x: x["inst_total_net_shares"], reverse=True)[:10]
                 top_sell = sorted(common_rows, key=lambda x: x["inst_total_net_shares"])[:10]
                 return {
