@@ -469,4 +469,47 @@ def test_audit_same_bar_sl_tp_tiebreak_tp_only_and_halted_stock() -> None:
     assert res["summary"]["daytrade"]["hit_rate"] == 1.0
 
 
+def test_audit_exposes_audited_count_items_and_unwraps_nested_candidate_dicts() -> None:
+    """Audit result exposes top-level audited_count/items (excluding 2330) and unwraps nested {'candidates': [...]} buckets."""
+    from src.quant.auditor import audit_watchlist
 
+    nested_candidates_wl = {
+        "signal_date": "2026-11-26",
+        "swing": {
+            "strategy_id": "sw_sector_flow_20d_k5",
+            "holding_days": 20,
+            "candidates": [
+                {"code": "2317", "name": "鴻海", "close": 200.0},
+                {"code": "2603", "name": "長榮", "close": 180.0},
+            ],
+        },
+        "daytrade": {
+            "strategy_id": "dt_selective_regime_k3",
+            "candidates": [
+                {"code": "2303", "name": "聯電", "close": 50.0},
+            ],
+        },
+    }
+    close_facts = {
+        "date": "2026-11-27",
+        "is_stale_date": False,
+        "taiex": {"ret": 0.004, "close": 23500.0},
+        "twse_mi_index": {
+            "tsmc_2330": {"code": "2330", "name": "台積電", "open": 1000.0, "high": 1010.0, "low": 995.0, "close": 1005.0},
+            "watchlist_official_ohlc": {
+                "2317": {"code": "2317", "name": "鴻海", "open": 200.0, "high": 206.0, "low": 199.0, "close": 205.0, "prev_close": 200.0},
+                "2603": {"code": "2603", "name": "長榮", "open": 180.0, "high": 182.0, "low": 176.0, "close": 178.0, "prev_close": 180.0},
+                "2303": {"code": "2303", "name": "聯電", "open": 50.0, "high": 52.0, "low": 49.5, "close": 51.0, "prev_close": 50.0},
+            },
+        },
+    }
+
+    res = audit_watchlist(nested_candidates_wl, close_facts, target_date="2026-11-27")
+    assert res["premarket_found"] is True
+    assert res["audited_count"] == 3
+    assert len(res["items"]) == 3
+    item_codes = {item["code"] for item in res["items"]}
+    assert item_codes == {"2317", "2603", "2303"}
+    assert "2330" not in item_codes
+    assert [r["code"] for r in res["swing_audit"]] == ["2317", "2603"]
+    assert [r["code"] for r in res["daytrade_audit"]] == ["2303"]

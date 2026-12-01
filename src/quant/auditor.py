@@ -245,9 +245,17 @@ def _rank_gaussian(values: dict[str, float]) -> dict[str, float]:
 
 
 def _normalize_watchlist_entries(raw_list: Any) -> list[dict[str, Any]]:
-    """支援純代號清單 ['2317'] 與含價位字典清單 [{'code': '2317', 'entry_trigger': ...}]。"""
+    """支援純代號清單 ['2317']、含價位字典清單 [{'code': '2317', 'entry_trigger': ...}]，以及巢狀候選字典 {'candidates': [...]}。"""
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
+    if isinstance(raw_list, dict):
+        raw_list = (
+            raw_list.get("candidates")
+            or raw_list.get("items")
+            or raw_list.get("stocks")
+            or raw_list.get("codes")
+            or []
+        )
     if not isinstance(raw_list, list):
         return entries
     for item in raw_list:
@@ -578,6 +586,8 @@ def audit_premarket_watchlist(
         "is_stale_date": bool(close_facts.get("is_stale_date", False)),
         "taiex_ret": taiex_ret,
         "max_price_guardrail": max_price,
+        "audited_count": len(all_rows),
+        "items": all_rows,
         "swing_daytrade_overlap_codes": overlap_codes,
         "summary": {
             "overall": _summarize_audit_rows(all_rows, taiex_ret),
