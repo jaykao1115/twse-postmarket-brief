@@ -269,7 +269,7 @@ def _evaluate_verdict(
     entry: dict[str, Any],
     open_to_close_ret: float | None,
 ) -> str:
-    """以官方 OHLC 決定性判定統一口徑標籤（嚴禁事後美化或假設成交）。"""
+    """以官方 OHLC 決定性判定統一口徑標籤（嚴禁事後美化或假設成交；同棒 SL/TP 衝突保守優先判 SL）。"""
     o = _safe_float(ohlc.get("open"))
     h = _safe_float(ohlc.get("high"))
     l = _safe_float(ohlc.get("low"))
@@ -281,22 +281,23 @@ def _evaluate_verdict(
 
     trigger = _safe_float(entry.get("entry_trigger") or entry.get("resistance") or entry.get("breakout"))
     stop_loss = _safe_float(entry.get("stop_loss") or entry.get("support"))
+    take_profit = _safe_float(entry.get("take_profit") or entry.get("target"))
+
+    # 保守原則：只要盤中最低價觸及或跌破停損價（含同棒同時觸及停利或收紅），一律優先判定停損失效
+    if stop_loss is not None and l <= stop_loss:
+        return "失效"
 
     if trigger is not None:
-        if stop_loss is not None and c <= stop_loss:
-            return "失效"
         if c >= trigger:
             return "收盤站穩"
         if h >= trigger and c < trigger:
             return "觸發未守"
-        if stop_loss is not None and l <= stop_loss:
-            return "失效"
         if h >= trigger * 0.99:
             return "觸及"
         return "失效"
 
-    if stop_loss is not None and l <= stop_loss and c < o:
-        return "失效"
+    if take_profit is not None and h >= take_profit:
+        return "收盤站穩"
 
     # 純代號清單（無明確關卡價）：嚴格依 OHLC 判定
     if open_to_close_ret is None:
@@ -336,6 +337,7 @@ def _summarize_audit_rows(
     taiex_ret: float | None,
 ) -> dict[str, Any]:
     verifiable = [r for r in rows if r["verifiable"]]
+    realized_rets = [r["realized_return"] for r in verifiable if r.get("realized_return") is not None]
     o2c_rets = [r["open_to_close_ret"] for r in verifiable if r["open_to_close_ret"] is not None]
     c2c_rets = [r["close_to_close_ret"] for r in verifiable if r["close_to_close_ret"] is not None]
     net_rets = [r["net_ret_est"] for r in verifiable if r["net_ret_est"] is not None]
@@ -346,19 +348,28 @@ def _summarize_audit_rows(
         v = r["verdict"]
         verdict_counts[v] = verdict_counts.get(v, 0) + 1
 
+    avg_realized = round(sum(realized_rets) / len(realized_rets), 6) if realized_rets else None
     avg_o2c = round(sum(o2c_rets) / len(o2c_rets), 6) if o2c_rets else None
     avg_c2c = round(sum(c2c_rets) / len(c2c_rets), 6) if c2c_rets else None
     avg_net = round(sum(net_rets) / len(net_rets), 6) if net_rets else None
 
+    hit_rate_realized = round(sum(1 for x in realized_rets if x > 0) / len(realized_rets), 4) if realized_rets else None
     hit_rate_o2c = round(sum(1 for x in o2c_rets if x > 0) / len(o2c_rets), 4) if o2c_rets else None
     hit_rate_c2c = round(sum(1 for x in c2c_rets if x > 0) / len(c2c_rets), 4) if c2c_rets else None
+    effective_hit_rate = (
+        hit_rate_realized
+        if hit_rate_realized is not None
+        else (hit_rate_o2c if hit_rate_o2c is not None else hit_rate_c2c)
+    )
     return {
         "total_picks": len(rows),
         "verifiable_count": len(verifiable),
         "missing_count": len(rows) - len(verifiable),
-        "hit_rate": hit_rate_o2c if hit_rate_o2c is not None else hit_rate_c2c,
+        "missing_codes": [r["code"] for r in rows if not r["verifiable"]],
+        "hit_rate": effective_hit_rate,
         "hit_rate_open_to_close": hit_rate_o2c,
         "hit_rate_close_to_close": hit_rate_c2c,
+        "avg_realized_return": avg_realized,
         "avg_open_to_close_ret": avg_o2c,
         "avg_close_to_close_ret": avg_c2c,
         "avg_net_ret_est": avg_net,
@@ -448,21 +459,32 @@ def audit_premarket_watchlist(
         for entry in entries:
             code = entry["code"]
             ohlc = stocks_map.get(code)
-            if not ohlc or _safe_float(ohlc.get("open")) is None or _safe_float(ohlc.get("close")) is None:
+            o_val = _safe_float(ohlc.get("open")) if isinstance(ohlc, dict) else None
+            c_val = _safe_float(ohlc.get("close")) if isinstance(ohlc, dict) else None
+            vol_lots = _safe_float(ohlc.get("volume_lots")) if isinstance(ohlc, dict) else None
+            vol_shares = _safe_float(ohlc.get("volume_shares")) if isinstance(ohlc, dict) else None
+            is_zero_vol = (vol_lots is not None and vol_lots <= 0) or (vol_shares is not None and vol_shares <= 0)
+            if not ohlc or o_val is None or c_val is None or o_val <= 0 or c_val <= 0 or is_zero_vol:
                 audited.append(
                     {
                         "code": code,
-                        "name": entry.get("name") or "",
+                        "name": str((ohlc.get("name") if isinstance(ohlc, dict) else None) or entry.get("name") or ""),
                         "mode": mode,
                         "verifiable": False,
+                        "is_missing": True,
+                        "is_halted": bool(is_zero_vol or not ohlc),
                         "open": None,
                         "high": None,
                         "low": None,
                         "close": None,
                         "prev_close": None,
-                        "volume_lots": None,
+                        "volume_lots": vol_lots if is_zero_vol else None,
                         "turnover_twd": None,
                         "is_ex_div": False,
+                        "sl_hit": False,
+                        "tp_hit": False,
+                        "exit_reason": "halted_or_no_data",
+                        "realized_return": None,
                         "open_to_close_ret": None,
                         "close_to_close_ret": None,
                         "net_ret_est": None,
@@ -476,20 +498,36 @@ def audit_premarket_watchlist(
                 )
                 continue
 
-            o = _safe_float(ohlc.get("open"))
+            o = o_val
             h = _safe_float(ohlc.get("high"))
             l = _safe_float(ohlc.get("low"))
-            c = _safe_float(ohlc.get("close"))
+            c = c_val
             prev_c = _safe_float(ohlc.get("prev_close"))
             is_ex_div = bool(ohlc.get("is_ex_div"))
 
-            o2c_ret = round((c - o) / o, 6) if (o and o > 0 and c is not None) else None
+            o2c_ret = round((c - o) / o, 6) if (o > 0 and c is not None) else None
             c2c_ret = (
                 round((c - prev_c) / prev_c, 6)
                 if (not is_ex_div and prev_c and prev_c > 0 and c is not None)
                 else None
             )
-            net_ret = round(o2c_ret - rt_cost, 6) if o2c_ret is not None else None
+
+            stop_loss = _safe_float(entry.get("stop_loss") or entry.get("support"))
+            take_profit = _safe_float(entry.get("take_profit") or entry.get("target"))
+            sl_hit = bool(stop_loss is not None and l is not None and l <= stop_loss)
+            tp_hit = bool((not sl_hit) and take_profit is not None and h is not None and h >= take_profit)
+
+            if sl_hit:
+                exit_reason = "sl_hit"
+                realized_return = round((stop_loss - o) / o, 6) if (stop_loss is not None and o > 0) else None
+            elif tp_hit:
+                exit_reason = "tp_hit"
+                realized_return = round((take_profit - o) / o, 6) if (take_profit is not None and o > 0) else None
+            else:
+                exit_reason = "close"
+                realized_return = o2c_ret
+
+            net_ret = round(realized_return - rt_cost, 6) if realized_return is not None else None
             verdict = _evaluate_verdict(ohlc, entry, o2c_ret)
             fwd = _compute_forward_returns(code, c, forward_history)
 
@@ -499,14 +537,20 @@ def audit_premarket_watchlist(
                     "name": str(ohlc.get("name") or entry.get("name") or ""),
                     "mode": mode,
                     "verifiable": True,
+                    "is_missing": False,
+                    "is_halted": False,
                     "open": o,
                     "high": h,
                     "low": l,
                     "close": c,
                     "prev_close": prev_c,
-                    "volume_lots": _safe_float(ohlc.get("volume_lots")),
+                    "volume_lots": vol_lots,
                     "turnover_twd": _safe_float(ohlc.get("turnover_twd")),
                     "is_ex_div": is_ex_div,
+                    "sl_hit": sl_hit,
+                    "tp_hit": tp_hit,
+                    "exit_reason": exit_reason,
+                    "realized_return": realized_return,
                     "open_to_close_ret": o2c_ret,
                     "close_to_close_ret": c2c_ret,
                     "net_ret_est": net_ret,

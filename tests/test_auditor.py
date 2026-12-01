@@ -390,3 +390,83 @@ def test_audit_watchlist_direct_dict_and_generate_candidates_default_snapshot() 
     assert len(cands["swing"]["candidates"]) >= 1
 
 
+def test_audit_same_bar_sl_tp_tiebreak_tp_only_and_halted_stock() -> None:
+    """Same-bar SL+TP collision resolves conservatively to SL; TP-only resolves to TP; halted/missing flagged cleanly."""
+    from src.quant.auditor import audit_watchlist
+
+    wl = {
+        "date": "2026-11-27",
+        "swing": [
+            {"code": "2317", "name": "鴻海", "stop_loss": 97.0, "take_profit": 106.0},
+            {"code": "2603", "name": "長榮", "stop_loss": 174.6, "take_profit": 190.8},
+            {"code": "2303", "name": "聯電", "stop_loss": 48.0, "take_profit": 53.0},
+        ],
+        "daytrade": [
+            {"code": "2382", "name": "廣達", "stop_loss": 290.0, "take_profit": 310.0},
+            {"code": "3231", "name": "緯創", "stop_loss": 95.0, "take_profit": 108.0},
+        ],
+    }
+    close_facts = {
+        "date": "2026-11-27",
+        "is_stale_date": False,
+        "taiex": {"ret": 0.0, "close": 23_000.0},
+        "watchlist_official_ohlc": {
+            # 2317: hits BOTH SL (95 <= 97) and TP (108 >= 106) and closes green (105 >= 100) -> MUST resolve to SL
+            "2317": {"code": "2317", "name": "鴻海", "open": 100.0, "high": 108.0, "low": 95.0, "close": 105.0, "prev_close": 100.0},
+            # 2603: absent (missing OHLC / halted)
+            # 2303: zero volume (halted)
+            "2303": {"code": "2303", "name": "聯電", "open": 50.0, "high": 50.0, "low": 50.0, "close": 50.0, "prev_close": 50.0, "volume_lots": 0},
+            # 2382: hits TP only (high=312 >= 310, low=298 > 290)
+            "2382": {"code": "2382", "name": "廣達", "open": 300.0, "high": 312.0, "low": 298.0, "close": 304.0, "prev_close": 300.0},
+            # 3231: hits neither SL nor TP -> close exit
+            "3231": {"code": "3231", "name": "緯創", "open": 100.0, "high": 104.0, "low": 98.0, "close": 102.0, "prev_close": 100.0},
+        },
+    }
+
+    res = audit_watchlist(wl, close_facts, target_date="2026-11-27")
+    sw_by_code = {r["code"]: r for r in res["swing_audit"]}
+    dt_by_code = {r["code"]: r for r in res["daytrade_audit"]}
+
+    # 2317: conservative SL tiebreak
+    r_2317 = sw_by_code["2317"]
+    assert r_2317["verifiable"] is True
+    assert r_2317["sl_hit"] is True
+    assert r_2317["tp_hit"] is False
+    assert r_2317["exit_reason"] == "sl_hit"
+    assert r_2317["verdict"] == "失效"
+    assert r_2317["realized_return"] == round((97.0 - 100.0) / 100.0, 6)
+    assert r_2317["realized_return"] < 0
+    assert res["summary"]["swing"]["hit_rate"] == 0.0
+
+    # 2603 (missing) & 2303 (zero volume halted)
+    for code in ("2603", "2303"):
+        r_halt = sw_by_code[code]
+        assert r_halt["verifiable"] is False
+        assert r_halt["is_missing"] is True
+        assert r_halt["is_halted"] is True
+        assert r_halt["sl_hit"] is False
+        assert r_halt["tp_hit"] is False
+        assert r_halt["exit_reason"] == "halted_or_no_data"
+        assert r_halt["realized_return"] is None
+        assert r_halt["open_to_close_ret"] is None
+        assert r_halt["verdict"] == "無法確認"
+    assert set(res["summary"]["swing"]["missing_codes"]) == {"2603", "2303"}
+
+    # 2382: TP-only hit
+    r_2382 = dt_by_code["2382"]
+    assert r_2382["sl_hit"] is False
+    assert r_2382["tp_hit"] is True
+    assert r_2382["exit_reason"] == "tp_hit"
+    assert r_2382["verdict"] == "收盤站穩"
+    assert r_2382["realized_return"] == round((310.0 - 300.0) / 300.0, 6)
+
+    # 3231: neither SL nor TP -> close exit
+    r_3231 = dt_by_code["3231"]
+    assert r_3231["sl_hit"] is False
+    assert r_3231["tp_hit"] is False
+    assert r_3231["exit_reason"] == "close"
+    assert r_3231["realized_return"] == r_3231["open_to_close_ret"] == 0.02
+    assert res["summary"]["daytrade"]["hit_rate"] == 1.0
+
+
+
