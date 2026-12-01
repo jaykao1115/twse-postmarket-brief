@@ -923,6 +923,44 @@ def fetch_tpex_close(target_dt: datetime | None = None) -> dict[str, Any]:
     url = "https://www.tpex.org.tw/openapi/v1/tpex_index"
     try:
         rows = _http_get_json(url, timeout=18)
+        if isinstance(rows, dict):
+            matched_dict: list[tuple[str, dict[str, Any]]] = []
+            for tbl in rows.get("tables") or []:
+                if not isinstance(tbl, dict):
+                    continue
+                for r in tbl.get("data") or []:
+                    if not isinstance(r, list) or not r:
+                        continue
+                    iso = _normalize_iso_date(r[0])
+                    if iso and iso <= target_iso:
+                        matched_dict.append(
+                            (
+                                iso,
+                                {
+                                    "Date": str(r[0]).strip(),
+                                    "Close": r[1] if len(r) > 1 else None,
+                                    "Change": r[2] if len(r) > 2 else None,
+                                    "Turnover": r[3] if len(r) > 3 else None,
+                                },
+                            )
+                        )
+            if not matched_dict and rows.get("date"):
+                iso = _normalize_iso_date(rows.get("date"))
+                if iso and iso <= target_iso:
+                    matched_dict.append((iso, {"Date": str(rows.get("date")).strip()}))
+            if matched_dict:
+                matched_dict.sort(key=lambda x: x[0])
+                data_date, latest = matched_dict[-1]
+                is_stale_date = data_date != target_iso
+                return {
+                    "status": "非當日資料(已回退)" if is_stale_date else "已收盤",
+                    "requested_date": target_iso,
+                    "data_date": data_date,
+                    "is_stale_date": is_stale_date,
+                    "source": "TPEx OpenAPI tpex_index",
+                    "source_url": "https://www.tpex.org.tw/",
+                    "latest": latest,
+                }
         if isinstance(rows, list) and rows:
             matched: list[tuple[str, dict[str, Any]]] = []
             for row in rows:
@@ -1004,9 +1042,12 @@ def collect_all_postmarket_facts(target_date: str, watchlist_codes: set[str]) ->
         "twse_twtb4u": twtb4u,
         "tpex_close": tpex,
     }
+    primary_sources = {"twse_fmtqik", "twse_mi_index"}
     stale_sources = [
         name for name, obj in source_map.items()
-        if isinstance(obj, dict) and obj.get("is_stale_date") is True
+        if isinstance(obj, dict)
+        and obj.get("is_stale_date") is True
+        and (obj.get("data_date") is not None or name in primary_sources)
     ]
 
     return {
@@ -1030,7 +1071,7 @@ def collect_all_postmarket_facts(target_date: str, watchlist_codes: set[str]) ->
             "mi_margn": all_margn,
             "bwibbu": all_bwibbu,
             "twtb4u": all_twtb4u,
-            "punish_codes": set(punish_notice.get("punish_codes") or []),
-            "notice_codes": set(punish_notice.get("notice_codes") or []),
+            "punish_codes": sorted(set(punish_notice.get("punish_codes") or [])),
+            "notice_codes": sorted(set(punish_notice.get("notice_codes") or [])),
         },
     }

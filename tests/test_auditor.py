@@ -358,3 +358,35 @@ def test_ft_consensus_strength_matches_min_and_zero_on_disagreement() -> None:
     assert dt_cands[1]["factors"]["ft_consensus_strength"] > dt_cands[2]["factors"]["ft_consensus_strength"]
     assert dt_cands[2]["factors"]["ft_consensus_strength"] > 0.0
 
+
+def test_audit_watchlist_direct_dict_and_generate_candidates_default_snapshot() -> None:
+    from src.quant.auditor import audit_watchlist
+
+    wl = {
+        "date": "2026-11-27",
+        "swing": [
+            {"code": "2317", "name": "鴻海", "close": 200.0},
+            {"code": "2603", "name": "長榮", "close": 180.0},
+        ],
+        "daytrade": [{"code": "2303", "name": "聯電", "close": 50.0}],
+    }
+    close_facts = {
+        "date": "2026-11-27",
+        "is_stale_date": False,
+        "taiex": {"ret": 0.005, "breadth_up": 620, "breadth_down": 310, "bfi82u_foreign_net_twd": 15e9},
+        "stocks": {
+            "2317": {"code": "2317", "name": "鴻海", "open": 200.0, "high": 213.0, "low": 199.0, "close": 210.0, "prev_close": 200.0, "adv20_twd": 8.5e9, "turnover_twd": 9e9, "inst_total_net_shares": 16_000_000, "foreign_net_shares": 12_000_000, "trust_net_shares": 4_000_000, "ret_1d": 0.01, "ret_5d": 0.03, "is_common_stock": True, "is_financial": False, "is_punish": False},
+            "2603": {"code": "2603", "name": "長榮", "open": 180.0, "high": 181.0, "low": 173.0, "close": 174.0, "prev_close": 180.0, "adv20_twd": 4.2e9, "turnover_twd": 4.5e9, "inst_total_net_shares": 11_000_000, "foreign_net_shares": 8_000_000, "trust_net_shares": 3_000_000, "ret_1d": 0.015, "ret_5d": 0.04, "is_common_stock": True, "is_financial": False, "is_punish": False},
+            "2303": {"code": "2303", "name": "聯電", "open": 50.0, "high": 52.0, "low": 49.5, "close": 51.5, "prev_close": 50.0, "adv20_twd": 1.7e9, "turnover_twd": 1.8e9, "inst_total_net_shares": 12_000_000, "foreign_net_shares": 10_000_000, "trust_net_shares": 2_000_000, "ret_1d": 0.008, "ret_5d": 0.025, "is_common_stock": True, "is_financial": False, "is_punish": False},
+        },
+        "punish_codes": [],
+    }
+    audit_res = audit_watchlist(wl, close_facts, target_date="2026-11-27")
+    assert audit_res["premarket_found"] is True
+    assert abs(audit_res["summary"]["overall"]["hit_rate"] - (2 / 3)) < 1e-3
+
+    cands = generate_next_day_candidates("2026-11-27", close_facts)
+    assert cands["date"] == "2026-11-27"
+    assert len(cands["swing"]["candidates"]) >= 1
+
+

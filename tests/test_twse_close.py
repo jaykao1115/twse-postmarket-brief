@@ -387,3 +387,33 @@ def test_fetch_t86_rejects_future_payload_date_and_falls_back(monkeypatch: Any) 
     res = twse_close.fetch_twse_t86_per_stock(datetime(2026, 11, 27, tzinfo=TAIPEI_TZ))
     assert res["data_date"] == "2026-11-26"
     assert res["is_stale_date"] is True
+
+
+def test_fetch_tpex_dict_tables_and_snapshot_json_serializable(monkeypatch: Any) -> None:
+    """TPEx 支援 tables 字典格式解析，且 collect_all_postmarket_facts 回傳值須完全可 JSON 序列化。"""
+    import json
+
+    tpex_payload = {"date": "115/11/27", "tables": [{"data": [["115/11/27", "265.40", "+2.10", "95,000,000,000"]]}]}
+    monkeypatch.setattr(twse_close, "_http_get_json", lambda url, timeout=18: tpex_payload)
+    tpex_res = twse_close.fetch_tpex_close(datetime(2026, 11, 27, tzinfo=TAIPEI_TZ))
+    assert tpex_res["data_date"] == "2026-11-27"
+    assert tpex_res["is_stale_date"] is False
+
+    # Verify _market_snapshot uses JSON-serializable sorted lists, not sets
+    monkeypatch.setattr(twse_close, "fetch_fmtqik_with_averages", lambda dt: {"is_stale_date": False, "data_date": "2026-11-27"})
+    monkeypatch.setattr(twse_close, "fetch_mi_index_close", lambda dt, wl, include_all_stocks=True: {"is_stale_date": False, "data_date": "2026-11-27", "all_stocks_ohlc": {}})
+    monkeypatch.setattr(twse_close, "fetch_twse_bfi82u_close", lambda dt: {"is_stale_date": True, "data_date": None, "summary": []})
+    monkeypatch.setattr(twse_close, "fetch_twse_t86_per_stock", lambda dt, wl: {"is_stale_date": False, "data_date": "2026-11-27", "_all_stocks": {}})
+    monkeypatch.setattr(twse_close, "fetch_twse_mi_margn", lambda dt, wl: {"is_stale_date": False, "data_date": "2026-11-27", "_all_stocks": {}})
+    monkeypatch.setattr(twse_close, "fetch_twse_bwibbu", lambda dt, wl: {"is_stale_date": False, "data_date": "2026-11-27", "_all_stocks": {}})
+    monkeypatch.setattr(twse_close, "fetch_twse_twtb4u", lambda dt, wl: {"is_stale_date": False, "data_date": "2026-11-27", "_all_stocks": {}})
+    monkeypatch.setattr(twse_close, "fetch_twse_punish_notice", lambda dt: {"punish_codes": ["2409"], "notice_codes": ["2317"]})
+    monkeypatch.setattr(twse_close, "fetch_tpex_close", lambda dt: {"is_stale_date": False, "data_date": "2026-11-27"})
+
+    facts = twse_close.collect_all_postmarket_facts("2026-11-27", {"2317"})
+    serialized = json.dumps(facts, ensure_ascii=False)
+    assert isinstance(facts["_market_snapshot"]["punish_codes"], list)
+    assert isinstance(facts["_market_snapshot"]["notice_codes"], list)
+    assert facts["is_stale_date"] is False
+    assert "2409" in serialized
+

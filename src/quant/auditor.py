@@ -350,12 +350,15 @@ def _summarize_audit_rows(
     avg_c2c = round(sum(c2c_rets) / len(c2c_rets), 6) if c2c_rets else None
     avg_net = round(sum(net_rets) / len(net_rets), 6) if net_rets else None
 
+    hit_rate_o2c = round(sum(1 for x in o2c_rets if x > 0) / len(o2c_rets), 4) if o2c_rets else None
+    hit_rate_c2c = round(sum(1 for x in c2c_rets if x > 0) / len(c2c_rets), 4) if c2c_rets else None
     return {
         "total_picks": len(rows),
         "verifiable_count": len(verifiable),
         "missing_count": len(rows) - len(verifiable),
-        "hit_rate_open_to_close": round(sum(1 for x in o2c_rets if x > 0) / len(o2c_rets), 4) if o2c_rets else None,
-        "hit_rate_close_to_close": round(sum(1 for x in c2c_rets if x > 0) / len(c2c_rets), 4) if c2c_rets else None,
+        "hit_rate": hit_rate_o2c if hit_rate_o2c is not None else hit_rate_c2c,
+        "hit_rate_open_to_close": hit_rate_o2c,
+        "hit_rate_close_to_close": hit_rate_c2c,
         "avg_open_to_close_ret": avg_o2c,
         "avg_close_to_close_ret": avg_c2c,
         "avg_net_ret_est": avg_net,
@@ -372,6 +375,15 @@ def _extract_taiex_ret(close_facts: dict[str, Any]) -> float | None:
     chg = _safe_float(latest.get("taiex_change"))
     if cls is not None and chg is not None and (cls - chg) > 0:
         return round(chg / (cls - chg), 6)
+    taiex_block = close_facts.get("taiex")
+    if isinstance(taiex_block, dict):
+        for key in ("ret", "ret_1d"):
+            val = _safe_float(taiex_block.get(key))
+            if val is not None:
+                return round(val, 6)
+        pct = _safe_float(taiex_block.get("pct_change"))
+        if pct is not None:
+            return round(pct / 100.0, 6)
     return None
 
 
@@ -384,24 +396,47 @@ def audit_premarket_watchlist(
     max_price: float = 300.0,
 ) -> dict[str, Any]:
     """對當日盤前簡報觀察股執行確定性官方 OHLC 稽核，產出 `audit_metrics_YYYY-MM-DD.json`。"""
-    premarket_found = bool(premarket and premarket.get("found"))
-    watchlist = (premarket.get("watchlist") or {}) if premarket_found else {}
+    if isinstance(premarket, dict) and "found" in premarket:
+        premarket_found = bool(premarket.get("found"))
+        watchlist = (premarket.get("watchlist") or {}) if premarket_found else {}
+    elif isinstance(premarket, dict) and any(
+        k in premarket for k in ("swing", "daytrade", "broker", "watchlist", "picks")
+    ):
+        premarket_found = True
+        watchlist = premarket.get("watchlist") if isinstance(premarket.get("watchlist"), dict) else premarket
+    else:
+        premarket_found = False
+        watchlist = {}
     taiex_ret = _extract_taiex_ret(close_facts)
 
     stocks_map: dict[str, dict[str, Any]] = {}
-    if isinstance(market_snapshot, dict) and isinstance(market_snapshot.get("stocks"), dict):
-        stocks_map.update(market_snapshot["stocks"])
-    mi_wl = (close_facts.get("twse_mi_index") or {}).get("watchlist_official_ohlc") or {}
-    for code, rec in mi_wl.items():
-        if code not in stocks_map and isinstance(rec, dict):
-            stocks_map[code] = rec
+    snap = market_snapshot if isinstance(market_snapshot, dict) else (
+        close_facts.get("_market_snapshot") if isinstance(close_facts.get("_market_snapshot"), dict) else {}
+    )
+    if isinstance(snap.get("stocks"), dict):
+        stocks_map.update(snap["stocks"])
+    for candidate_map in (
+        (close_facts.get("twse_mi_index") or {}).get("watchlist_official_ohlc"),
+        close_facts.get("watchlist_official_ohlc"),
+        close_facts.get("stocks"),
+        close_facts.get("official_ohlc"),
+        close_facts.get("mi_index_stocks"),
+    ):
+        if isinstance(candidate_map, dict):
+            for code, rec in candidate_map.items():
+                if code not in stocks_map and isinstance(rec, dict):
+                    stocks_map[code] = rec
 
     punish_codes: set[str] = set()
-    if isinstance(market_snapshot, dict) and market_snapshot.get("punish_codes"):
-        punish_codes |= set(market_snapshot["punish_codes"])
+    if snap.get("punish_codes"):
+        punish_codes |= set(snap["punish_codes"])
     pn_block = close_facts.get("twse_punish_notice") or {}
-    if pn_block.get("punish_codes"):
+    if isinstance(pn_block, dict) and pn_block.get("punish_codes"):
         punish_codes |= set(pn_block["punish_codes"])
+    if close_facts.get("punish_codes"):
+        punish_codes |= set(close_facts["punish_codes"])
+    if isinstance(close_facts.get("punish"), (list, set, tuple)):
+        punish_codes |= set(close_facts["punish"])
 
     swing_entries = _normalize_watchlist_entries(watchlist.get("swing"))
     daytrade_entries = _normalize_watchlist_entries(watchlist.get("daytrade"))
@@ -512,6 +547,30 @@ def audit_premarket_watchlist(
     }
 
 
+def audit_watchlist(
+    watchlist: dict[str, Any],
+    close_facts: dict[str, Any],
+    target_date: str = "",
+    market_snapshot: dict[str, Any] | None = None,
+    forward_history: dict[str, dict[str, dict[str, Any]]] | None = None,
+    max_price: float = 300.0,
+) -> dict[str, Any]:
+    """公開觀察股確定性稽核入口（包裝 audit_premarket_watchlist，支援直接傳入 watchlist 或 premarket dict）。"""
+    resolved_date = (
+        str(target_date).strip()
+        or str((close_facts or {}).get("target_date") or (close_facts or {}).get("date") or "")
+        or str((watchlist or {}).get("date") or "")
+    )
+    return audit_premarket_watchlist(
+        target_date=resolved_date,
+        premarket=watchlist,
+        close_facts=close_facts,
+        market_snapshot=market_snapshot,
+        forward_history=forward_history,
+        max_price=max_price,
+    )
+
+
 def _evaluate_regime_risk_on(
     close_facts: dict[str, Any],
     history_panel: dict[str, Any] | None,
@@ -521,9 +580,10 @@ def _evaluate_regime_risk_on(
         return flag, "history_panel_regime_gate", {"regime_risk_on": flag}
 
     taiex_ret = _extract_taiex_ret(close_facts)
+    taiex_flat = close_facts.get("taiex") if isinstance(close_facts.get("taiex"), dict) else {}
     breadth = (close_facts.get("twse_mi_index") or {}).get("market_breadth_common_stocks") or {}
-    up = int(breadth.get("up") or 0)
-    down = int(breadth.get("down") or 0)
+    up = int(breadth.get("up") or taiex_flat.get("breadth_up") or 0)
+    down = int(breadth.get("down") or taiex_flat.get("breadth_down") or 0)
 
     foreign_net_bn: float | None = None
     for row in (close_facts.get("twse_institutional_bfi82u") or {}).get("summary") or []:
@@ -531,6 +591,10 @@ def _evaluate_regime_risk_on(
         if "外資及陸資" in inst and "不含" in inst:
             foreign_net_bn = _safe_float(row.get("net_billion_twd"))
             break
+    if foreign_net_bn is None:
+        raw_f_twd = _safe_float(taiex_flat.get("bfi82u_foreign_net_twd"))
+        if raw_f_twd is not None:
+            foreign_net_bn = raw_f_twd / 1e9
 
     taiex_ok = taiex_ret is not None and taiex_ret > 0
     breadth_ok = up > down
@@ -551,7 +615,7 @@ def _evaluate_regime_risk_on(
 def generate_next_day_candidates(
     target_date: str,
     close_facts: dict[str, Any],
-    market_snapshot: dict[str, Any] | None,
+    market_snapshot: dict[str, Any] | None = None,
     strategy_config: dict[str, Any] | None = None,
     history_panel: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -567,12 +631,28 @@ def generate_next_day_candidates(
     exclude_financials = bool(ug.get("exclude_financials", True))
     exclude_punish = bool(ug.get("exclude_punish", True))
 
-    snap = market_snapshot if isinstance(market_snapshot, dict) else {}
-    stocks_map: dict[str, dict[str, Any]] = snap.get("stocks") or {}
+    if market_snapshot is None:
+        raw_snap = close_facts.get("_market_snapshot") if isinstance(close_facts, dict) else None
+        snap = raw_snap if isinstance(raw_snap, dict) else (close_facts if isinstance(close_facts, dict) else {})
+    else:
+        snap = market_snapshot if isinstance(market_snapshot, dict) else {}
+
+    raw_stocks = snap.get("stocks") or snap.get("mi_index_stocks") or snap.get("official_ohlc") or {}
+    if isinstance(raw_stocks, list):
+        stocks_map: dict[str, dict[str, Any]] = {
+            str(r["code"]).strip(): r for r in raw_stocks if isinstance(r, dict) and r.get("code")
+        }
+    else:
+        stocks_map = raw_stocks if isinstance(raw_stocks, dict) else {}
+
     t86_map: dict[str, dict[str, Any]] = snap.get("t86") or {}
     twtb4u_map: dict[str, dict[str, Any]] = snap.get("twtb4u") or {}
     punish_codes: set[str] = set(snap.get("punish_codes") or set())
+    if isinstance(snap.get("punish"), (list, set, tuple)):
+        punish_codes |= set(snap["punish"])
     notice_codes: set[str] = set(snap.get("notice_codes") or set())
+    if isinstance(snap.get("notice"), (list, set, tuple)):
+        notice_codes |= set(snap["notice"])
 
     hist_stocks: dict[str, dict[str, Any]] = (
         history_panel.get("stocks") if isinstance(history_panel, dict) and isinstance(history_panel.get("stocks"), dict) else {}
@@ -584,22 +664,29 @@ def generate_next_day_candidates(
     # 建立符合基礎共通護欄之候選池
     base_pool: dict[str, dict[str, Any]] = {}
     for code, rec in stocks_map.items():
+        if not isinstance(rec, dict):
+            continue
         hist = hist_stocks.get(code) or {}
         industry = str(hist.get("industry_category") or rec.get("industry_category") or "")
-        if not is_common_stock(code, industry):
+        if rec.get("is_common_stock") is False or not is_common_stock(code, industry):
             continue
         close_px = _safe_float(rec.get("close"))
         if close_px is None or close_px <= 0 or close_px > max_price:
             continue
-        if exclude_financials and _is_financial(code, industry):
+        if exclude_financials and (rec.get("is_financial") is True or _is_financial(code, industry)):
             continue
-        if exclude_punish and code in punish_codes:
+        is_punish_flag = (code in punish_codes) or bool(rec.get("is_punish"))
+        if exclude_punish and is_punish_flag:
             continue
         if bool(rec.get("is_limit_up_lock")):
             continue
 
         adv20 = _safe_float(hist.get("adv20_twd"))
         adv_source = "history_panel_adv20"
+        if adv20 is None:
+            adv20 = _safe_float(rec.get("adv20_twd"))
+            if adv20 is not None:
+                adv_source = "market_snapshot_adv20"
         if adv20 is None:
             adv20 = _safe_float(rec.get("turnover_twd"))
             adv_source = "single_day_turnover_proxy"
@@ -612,11 +699,15 @@ def generate_next_day_candidates(
 
         prev_c = _safe_float(rec.get("prev_close"))
         ret_1d = _safe_float(hist.get("ret_1d"))
+        if ret_1d is None:
+            ret_1d = _safe_float(rec.get("ret_1d"))
         if ret_1d is None and prev_c and prev_c > 0 and not rec.get("is_ex_div"):
             ret_1d = (close_px - prev_c) / prev_c
         ret_5d = _safe_float(hist.get("ret_5d"))
+        if ret_5d is None:
+            ret_5d = _safe_float(rec.get("ret_5d"))
 
-        t86_rec = t86_map.get(code) or {}
+        t86_rec = t86_map.get(code) or rec
         inst_shares = _safe_float(t86_rec.get("inst_total_net_shares")) or 0.0
         foreign_shares = _safe_float(t86_rec.get("foreign_net_shares")) or 0.0
         trust_shares = _safe_float(t86_rec.get("trust_net_shares")) or 0.0
@@ -627,7 +718,7 @@ def generate_next_day_candidates(
         intraday_range = max((h - l) / close_px, 0.005) if close_px > 0 else 0.01
 
         twtb = twtb4u_map.get(code) or {}
-        dt_suspended = bool(twtb.get("daytrade_suspended", False))
+        dt_suspended = bool(twtb.get("daytrade_suspended", False)) or bool(rec.get("daytrade_suspended", False))
 
         base_pool[code] = {
             "code": code,
@@ -638,8 +729,8 @@ def generate_next_day_candidates(
             "ret_1d": ret_1d,
             "ret_5d": ret_5d,
             "industry_category": industry,
-            "is_punish": code in punish_codes,
-            "is_notice": code in notice_codes,
+            "is_punish": is_punish_flag,
+            "is_notice": (code in notice_codes) or bool(rec.get("is_notice")),
             "daytrade_suspended": dt_suspended,
             "inst_net_val": inst_net_val,
             "foreign_net_val": foreign_shares * close_px,
@@ -822,6 +913,7 @@ def generate_next_day_candidates(
 
     return {
         "schema_version": "1.0",
+        "date": target_date,
         "signal_date": target_date,
         "is_stale_date": bool(close_facts.get("is_stale_date", False)),
         "strategy_version": str(cfg.get("strategy_version", "winning_strategy_v1")),
