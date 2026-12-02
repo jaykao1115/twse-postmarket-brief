@@ -559,3 +559,70 @@ def test_normalize_watchlist_entries_supports_stock_id_and_nested_picks() -> Non
         {"code": "2303"},
     ]
 
+
+def test_next_day_candidates_strips_dict_keys_and_merges_close_facts_punish_notice() -> None:
+    """Iter 2 Fix Spec 4: strip unstripped dict keys and merge punish/notice from close_facts['twse_punish_notice']."""
+    close_facts, snapshot = _build_synthetic_snapshot(n_valid=10)
+    # Remove 3231, inject unstripped " 2317 " and duplicate "2317" with ultra-strong stats
+    top_stock = {
+        "code": "2317",
+        "name": "鴻海",
+        "open": 100.0,
+        "high": 105.0,
+        "low": 99.5,
+        "close": 104.5,
+        "prev_close": 100.0,
+        "turnover_twd": 5_000_000_000.0,
+        "is_limit_up_lock": False,
+    }
+    snapshot["stocks"][" 2317 "] = top_stock
+    snapshot["t86"][" 2317 "] = {
+        "foreign_net_shares": 9_000_000.0,
+        "trust_net_shares": 5_000_000.0,
+        "inst_total_net_shares": 14_000_000.0,
+    }
+    snapshot["twtb4u"][" 2317 "] = {"daytrade_suspended": False}
+
+    # Case (a): punish_codes in snapshot has "2317" while stock dict key is " 2317 " -> must exclude 2317
+    snap_a = {
+        **snapshot,
+        "stocks": {**snapshot["stocks"], "2317": top_stock},
+        "punish_codes": ["2317"],
+    }
+    res_a = generate_next_day_candidates("2026-11-27", close_facts, snap_a)
+    sw_a = [c["code"] for c in res_a["swing"]["candidates"]]
+    dt_a = [c["code"] for c in res_a["daytrade"]["candidates"]]
+    assert "2317" not in sw_a and " 2317 " not in sw_a
+    assert "2317" not in dt_a and " 2317 " not in dt_a
+
+    # Case (b): snapshot omits punish_codes, but close_facts['twse_punish_notice']['punish_codes'] lists "2317"
+    snap_b = {**snapshot, "punish_codes": set(), "notice_codes": set()}
+    cf_b = {**close_facts, "twse_punish_notice": {"punish_codes": [" 2317 "], "notice_codes": ["1501"]}}
+    res_b = generate_next_day_candidates("2026-11-27", cf_b, snap_b)
+    sw_b = [c["code"] for c in res_b["swing"]["candidates"]]
+    dt_b = [c["code"] for c in res_b["daytrade"]["candidates"]]
+    assert "2317" not in sw_b and " 2317 " not in sw_b
+    assert "2317" not in dt_b and " 2317 " not in dt_b
+
+    # Case (c): without punish, unstripped " 2317 " + "2317" collapse to single normalized "2317"
+    snap_c = {
+        **snapshot,
+        "stocks": {**snapshot["stocks"], "2317": top_stock},
+        "punish_codes": set(),
+    }
+    res_c = generate_next_day_candidates("2026-11-27", close_facts, snap_c)
+    sw_c = [c["code"] for c in res_c["swing"]["candidates"]]
+    assert sw_c.count("2317") == 1
+    assert " 2317 " not in sw_c
+
+    # Case (d): audit_premarket_watchlist also normalizes unstripped stock dict keys & punish_codes
+    audit_res = audit_premarket_watchlist(
+        target_date="2026-11-27",
+        premarket={"found": True, "watchlist": {"swing": ["2317"], "daytrade": []}},
+        close_facts={"is_stale_date": False, "twse_punish_notice": {"punish_codes": [" 2317 "]}},
+        market_snapshot={"stocks": {" 2317 ": top_stock}},
+    )
+    assert audit_res["swing_audit"][0]["verifiable"] is True
+    assert audit_res["swing_audit"][0]["is_punish"] is True
+
+

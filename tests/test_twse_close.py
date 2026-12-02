@@ -524,3 +524,34 @@ def test_parse_bwibbu_supports_both_8_col_and_7_col_schemas() -> None:
     assert res7["2317"]["pb_ratio"] == 1.85
 
 
+def test_mi_index_sector_preserves_negative_sign_when_direction_cell_empty(monkeypatch: Any) -> None:
+    """Iter 2 Fix Spec 5b: empty direction cell must NOT flip negative points/change_pct to positive."""
+    payload = {
+        "stat": "OK",
+        "date": "20261127",
+        "tables": [
+            {
+                "title": "大盤統計資訊",
+                "fields": ["指數", "收盤指數", "漲跌(+/-)", "漲跌點數", "漲跌百分比(%)"],
+                "data": [
+                    ["半導體類指數", "600.0", "", "-10.0", "-1.64"],
+                    ["航運類指數", "130.0", "+", "2.0", "1.56"],
+                    ["鋼鐵類指數", "120.0", "-", "1.5", "1.23"],
+                ],
+            }
+        ],
+    }
+    monkeypatch.setattr(twse_close, "_http_get_json", lambda url, timeout=25: payload)
+    res = twse_close.fetch_mi_index_close(_dt("2026-11-27"), set())
+    semi = res["semiconductor_sector"]
+    assert len(semi) == 1
+    assert semi[0]["points"] == -10.0
+    assert semi[0]["change_pct"] == -1.64
+    by_name = {s["name"]: s for s in (res["top_strong_sectors_5"] + res["top_weak_sectors_5"])}
+    assert by_name["航運類指數"]["points"] == 2.0
+    assert by_name["航運類指數"]["change_pct"] == 1.56
+    assert by_name["鋼鐵類指數"]["points"] == -1.5
+    assert by_name["鋼鐵類指數"]["change_pct"] == -1.23
+
+
+

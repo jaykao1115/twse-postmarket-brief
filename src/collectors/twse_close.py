@@ -290,15 +290,24 @@ def fetch_mi_index_close(
                             continue
                         seen_sectors.add(name)
                         sign_char = _strip_html_sign(r[i_dir]) if i_dir >= 0 else ""
-                        sign = -1 if sign_char == "-" else 1
                         pct = _parse_num(r[i_pct]) if i_pct >= 0 else None
                         pts = _parse_num(r[i_pts]) if i_pts >= 0 else None
+
+                        def _apply_sign(val: float | None, _sc: str = sign_char) -> float | None:
+                            if val is None:
+                                return None
+                            if _sc == "-":
+                                return round(-abs(val), 2)
+                            if _sc == "+":
+                                return round(abs(val), 2)
+                            return round(val, 2)
+
                         sectors.append(
                             {
                                 "name": name,
                                 "close": _parse_num(r[i_cls]) if i_cls >= 0 else None,
-                                "points": round(abs(pts) * sign, 2) if pts is not None else None,
-                                "change_pct": round(abs(pct) * sign, 2) if pct is not None else None,
+                                "points": _apply_sign(pts),
+                                "change_pct": _apply_sign(pct),
                             }
                         )
                     continue

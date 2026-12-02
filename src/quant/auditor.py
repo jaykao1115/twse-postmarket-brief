@@ -407,6 +407,32 @@ def _extract_taiex_ret(close_facts: dict[str, Any]) -> float | None:
     return None
 
 
+def _collect_code_set(*sources: Any) -> set[str]:
+    """彙整多個來源（list/set/tuple）中之個股代號並去空白。"""
+    out: set[str] = set()
+    for src in sources:
+        if isinstance(src, (list, set, tuple)):
+            out.update(str(c).strip() for c in src if str(c).strip())
+    return out
+
+
+def _normalize_code_dict(raw: Any) -> dict[str, dict[str, Any]]:
+    """將以代號為鍵之 dict（或含 code/stock_id 之 list）正規化去空白並去重（先到先留）。"""
+    out: dict[str, dict[str, Any]] = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            cs = str(k).strip()
+            if cs and cs not in out and isinstance(v, dict):
+                out[cs] = v
+    elif isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                cs = str(item.get("code") or item.get("stock_id") or "").strip()
+                if cs and cs not in out:
+                    out[cs] = item
+    return out
+
+
 def audit_premarket_watchlist(
     target_date: str,
     premarket: dict[str, Any],
@@ -429,34 +455,42 @@ def audit_premarket_watchlist(
         watchlist = {}
     taiex_ret = _extract_taiex_ret(close_facts)
 
+    cf = close_facts if isinstance(close_facts, dict) else {}
     stocks_map: dict[str, dict[str, Any]] = {}
     snap = market_snapshot if isinstance(market_snapshot, dict) else (
-        close_facts.get("_market_snapshot") if isinstance(close_facts.get("_market_snapshot"), dict) else {}
+        cf.get("_market_snapshot") if isinstance(cf.get("_market_snapshot"), dict) else {}
     )
     if isinstance(snap.get("stocks"), dict):
-        stocks_map.update(snap["stocks"])
+        for code, rec in snap["stocks"].items():
+            cs = str(code).strip()
+            if cs and cs not in stocks_map and isinstance(rec, dict):
+                stocks_map[cs] = rec
     for candidate_map in (
-        (close_facts.get("twse_mi_index") or {}).get("watchlist_official_ohlc"),
-        close_facts.get("watchlist_official_ohlc"),
-        close_facts.get("stocks"),
-        close_facts.get("official_ohlc"),
-        close_facts.get("mi_index_stocks"),
+        (cf.get("twse_mi_index") or {}).get("watchlist_official_ohlc"),
+        cf.get("watchlist_official_ohlc"),
+        cf.get("stocks"),
+        cf.get("official_ohlc"),
+        cf.get("mi_index_stocks"),
     ):
         if isinstance(candidate_map, dict):
             for code, rec in candidate_map.items():
-                if code not in stocks_map and isinstance(rec, dict):
-                    stocks_map[code] = rec
+                cs = str(code).strip()
+                if cs and cs not in stocks_map and isinstance(rec, dict):
+                    stocks_map[cs] = rec
 
-    punish_codes: set[str] = set()
-    if snap.get("punish_codes"):
-        punish_codes |= set(snap["punish_codes"])
-    pn_block = close_facts.get("twse_punish_notice") or {}
-    if isinstance(pn_block, dict) and pn_block.get("punish_codes"):
-        punish_codes |= set(pn_block["punish_codes"])
-    if close_facts.get("punish_codes"):
-        punish_codes |= set(close_facts["punish_codes"])
-    if isinstance(close_facts.get("punish"), (list, set, tuple)):
-        punish_codes |= set(close_facts["punish"])
+    pn_block = cf.get("twse_punish_notice") if isinstance(cf.get("twse_punish_notice"), dict) else {}
+    snap_punish = snap.get("punish")
+    cf_punish = cf.get("punish")
+    punish_codes = _collect_code_set(
+        snap.get("punish_codes"),
+        snap_punish.get("active_codes") if isinstance(snap_punish, dict) else snap_punish,
+        snap_punish.get("punish_codes") if isinstance(snap_punish, dict) else None,
+        pn_block.get("punish_codes"),
+        pn_block.get("active_codes"),
+        cf.get("punish_codes"),
+        cf_punish.get("active_codes") if isinstance(cf_punish, dict) else cf_punish,
+        cf_punish.get("punish_codes") if isinstance(cf_punish, dict) else None,
+    )
 
     swing_entries = _normalize_watchlist_entries(watchlist.get("swing"))
     daytrade_entries = _normalize_watchlist_entries(watchlist.get("daytrade"))
@@ -694,26 +728,45 @@ def generate_next_day_candidates(
     else:
         snap = market_snapshot if isinstance(market_snapshot, dict) else {}
 
+    cf = close_facts if isinstance(close_facts, dict) else {}
     raw_stocks = snap.get("stocks") or snap.get("mi_index_stocks") or snap.get("official_ohlc") or {}
-    if isinstance(raw_stocks, list):
-        stocks_map: dict[str, dict[str, Any]] = {
-            str(r["code"]).strip(): r for r in raw_stocks if isinstance(r, dict) and r.get("code")
-        }
-    else:
-        stocks_map = raw_stocks if isinstance(raw_stocks, dict) else {}
-
-    t86_map: dict[str, dict[str, Any]] = snap.get("t86") or {}
-    twtb4u_map: dict[str, dict[str, Any]] = snap.get("twtb4u") or {}
-    punish_codes: set[str] = set(snap.get("punish_codes") or set())
-    if isinstance(snap.get("punish"), (list, set, tuple)):
-        punish_codes |= set(snap["punish"])
-    notice_codes: set[str] = set(snap.get("notice_codes") or set())
-    if isinstance(snap.get("notice"), (list, set, tuple)):
-        notice_codes |= set(snap["notice"])
-
-    hist_stocks: dict[str, dict[str, Any]] = (
-        history_panel.get("stocks") if isinstance(history_panel, dict) and isinstance(history_panel.get("stocks"), dict) else {}
+    stocks_map = _normalize_code_dict(raw_stocks)
+    t86_map = _normalize_code_dict(snap.get("t86"))
+    raw_twtb4u = snap.get("twtb4u")
+    twtb4u_source = (
+        raw_twtb4u.get("by_code")
+        if isinstance(raw_twtb4u, dict) and isinstance(raw_twtb4u.get("by_code"), dict)
+        else raw_twtb4u
     )
+    twtb4u_map = _normalize_code_dict(twtb4u_source)
+
+    pn_block = cf.get("twse_punish_notice") if isinstance(cf.get("twse_punish_notice"), dict) else {}
+    snap_punish = snap.get("punish")
+    cf_punish = cf.get("punish")
+    punish_codes = _collect_code_set(
+        snap.get("punish_codes"),
+        snap_punish.get("active_codes") if isinstance(snap_punish, dict) else snap_punish,
+        snap_punish.get("punish_codes") if isinstance(snap_punish, dict) else None,
+        pn_block.get("punish_codes"),
+        pn_block.get("active_codes"),
+        cf.get("punish_codes"),
+        cf_punish.get("active_codes") if isinstance(cf_punish, dict) else cf_punish,
+        cf_punish.get("punish_codes") if isinstance(cf_punish, dict) else None,
+    )
+    snap_notice = snap.get("notice")
+    cf_notice = cf.get("notice")
+    notice_codes = _collect_code_set(
+        snap.get("notice_codes"),
+        snap_notice.get("recent_codes") if isinstance(snap_notice, dict) else snap_notice,
+        snap_notice.get("notice_codes") if isinstance(snap_notice, dict) else None,
+        pn_block.get("notice_codes"),
+        pn_block.get("recent_codes"),
+        cf.get("notice_codes"),
+        cf_notice.get("recent_codes") if isinstance(cf_notice, dict) else cf_notice,
+        cf_notice.get("notice_codes") if isinstance(cf_notice, dict) else None,
+    )
+
+    hist_stocks = _normalize_code_dict(history_panel.get("stocks") if isinstance(history_panel, dict) else None)
     has_history = bool(hist_stocks)
     factor_mode = "history_panel_20d" if has_history else "single_day_proxy"
     taiex_ret = _extract_taiex_ret(close_facts) or 0.0
