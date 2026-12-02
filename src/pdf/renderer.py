@@ -7,8 +7,6 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import sync_playwright
-
 PDF_WIDTH_PX = 450
 PDF_HEIGHT_PX = 800
 
@@ -324,6 +322,8 @@ def render_mobile_pdf(
     output_pdf: Path,
     preview_png: Path,
 ) -> dict[str, Any]:
+    from playwright.sync_api import sync_playwright
+
     output_pdf.parent.mkdir(parents=True, exist_ok=True)
     preview_png.parent.mkdir(parents=True, exist_ok=True)
     chrome_path = _resolve_chrome_executable()

@@ -67,8 +67,11 @@ def build_review_prompt(
     premarket: dict[str, Any],
     close_facts: dict[str, Any],
     ledger: dict[str, Any],
+    audit_metrics: dict[str, Any] | None = None,
+    next_day_candidates: dict[str, Any] | None = None,
 ) -> str:
     base_prompt = PROMPT_PATH.read_text(encoding="utf-8")
+    compact_facts = {k: v for k, v in close_facts.items() if not str(k).startswith("_")}
     context = {
         "target_date_taipei": target_date,
         "standard_hit_labels": list(STANDARD_HIT_LABELS),
@@ -79,13 +82,19 @@ def build_review_prompt(
             "watchlist": premarket.get("watchlist"),
             "markdown_excerpt": (premarket.get("markdown") or "")[:9000],
         },
-        "official_closing_facts": close_facts,
+        "official_closing_facts": compact_facts,
+        "deterministic_audit_metrics": audit_metrics,
+        "next_day_quant_candidates": next_day_candidates,
         "simulation_ledger_readonly": ledger,
     }
 
     output_contract = f"""
 【自動化系統輸出格式要求】
-請嚴格遵守上方完整「台股盤後簡報檢討」規範（含三層大盤描述、五則新聞核對表、統一評分口徑、不得事後美化或假設成交、紅隊檢核摘要與 3–5 項次日修正建議），並回傳**單一合法 JSON 物件**（以 ```json ... ``` 包裹）：
+請嚴格遵守上方完整「台股盤後簡報檢討」規範（含三層大盤描述、五則新聞核對表、統一評分口徑、不得事後美化或假設成交、紅隊檢核摘要與 3–5 項次日修正建議），並遵守以下量化稽核硬性原則：
+1. 若 `deterministic_audit_metrics` 已提供，波段與當沖個股之開盤至收盤報酬、命中率與判定標籤須逐字引用該確定性結果，嚴禁自行改寫或主觀給分。
+2. 若 `today_premarket_brief.found` 為 `false`，或 `official_closing_facts.is_stale_date` 為 `true`，須明確標示「無法驗證／非當日資料(已回退)」，絕不可將 `tsmc_2330` 充當盤前觀察股或捏造命中率。
+3. 若引用 `next_day_quant_candidates.daytrade`，須如實標註為「觀察清單（watchlist_only_no_auto_trade），不建議自動當沖」。
+請回傳**單一合法 JSON 物件**（以 ```json ... ``` 包裹）：
 {{
   "markdown_report": "完整繁體中文 Markdown 報告（對應 台股盤後檢討_{target_date}.md，文末須含紅隊檢核摘要、3–5 項次日盤前修正建議與「{DISCLAIMER_TEXT}」）",
   "mobile_card": {{
@@ -213,12 +222,21 @@ def generate_postmarket_review(
     premarket: dict[str, Any],
     close_facts: dict[str, Any],
     ledger: dict[str, Any],
+    audit_metrics: dict[str, Any] | None = None,
+    next_day_candidates: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """透過 Gemini REST API 執行盤後檢討，支援多模型自動備援與搜尋配額降級。"""
     if not settings.gemini_api_key:
         raise RuntimeError("缺少 GEMINI_API_KEY，無法呼叫 Gemini API（若僅做本地測試請加 --sample）")
 
-    prompt_text = build_review_prompt(target_date, premarket, close_facts, ledger)
+    prompt_text = build_review_prompt(
+        target_date,
+        premarket,
+        close_facts,
+        ledger,
+        audit_metrics=audit_metrics,
+        next_day_candidates=next_day_candidates,
+    )
     models = settings.gemini_models or (settings.gemini_model,)
     grounding_modes = [True, False] if settings.gemini_use_search_grounding else [False]
 
@@ -285,9 +303,15 @@ def build_verification_sample(
     premarket: dict[str, Any],
     close_facts: dict[str, Any],
     ledger: dict[str, Any],
+    audit_metrics: dict[str, Any] | None = None,
+    next_day_candidates: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """本地系統驗證模式範本（不偽造行情或績效，供檢驗 PDF 版面與驗證管線）。"""
     pm_status = "已載入今日盤前簡報" if premarket.get("found") else premarket.get("notice", "尚未找到今日盤前簡報")
+    overall_audit = (audit_metrics or {}).get("summary", {}).get("overall") or {}
+    verifiable_cnt = overall_audit.get("verifiable_count", 0)
+    sw_cand_cnt = len(((next_day_candidates or {}).get("swing") or {}).get("candidates") or [])
+    dt_cand_cnt = len(((next_day_candidates or {}).get("daytrade") or {}).get("candidates") or [])
     md = f"""# 台股盤後檢討（{target_date}）
 
 > **模式說明**：本檔案為 `--sample` 系統驗證模式產出，供確認 Markdown 結構、單頁直式 9:16 手機版 PDF 排版與機械檢查流程使用；正式每日 18:00 TST 排程將依 TWSE／TPEx／TAIFEX 官方收盤資料自動生成。
@@ -295,6 +319,7 @@ def build_verification_sample(
 ## 1. 盤前簡報與共用帳本狀態
 - 盤前簡報調閱：{pm_status}
 - 模擬交易共用表單（嚴格唯讀）：{ledger.get('status', '無法確認')}（ID: `{ledger.get('sheet_id')}`），不得臆測成交。
+- 確定性量化稽核摘要：可核實檔數 `{verifiable_cnt}`；次日量化候選股（波段 `{sw_cand_cnt}` 檔／當沖觀察清單 `{dt_cand_cnt}` 檔）。
 
 ## 2. 大盤三層結論與量能比較
 - 三層描述（指數方向＋市場廣度＋主導類股）：系統驗證模式，待正式排程接入 TWSE／TPEx 官方收盤資料。
