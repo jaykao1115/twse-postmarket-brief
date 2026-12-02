@@ -228,6 +228,10 @@ def fetch_mi_index_close(
                 continue
 
             data_date = _normalize_iso_date(payload.get("date", ymd)) or cursor.strftime("%Y-%m-%d")
+            if data_date > requested_date:
+                # 防未來資料：payload 日期晚於請求日 → 拒收並回退前一日
+                cursor -= timedelta(days=1)
+                continue
             is_stale_date = data_date != requested_date
 
             official_breadth: dict[str, int] | None = None
@@ -468,6 +472,10 @@ def fetch_twse_bfi82u_close(target_dt: datetime) -> dict[str, Any]:
             payload = _http_get_json(url, timeout=18)
             if payload.get("stat") == "OK" and payload.get("data"):
                 data_date = _normalize_iso_date(payload.get("date", ymd)) or cursor.strftime("%Y-%m-%d")
+                if data_date > requested_date:
+                    # 防未來資料：payload 日期晚於請求日 → 拒收並回退前一日
+                    cursor -= timedelta(days=1)
+                    continue
                 is_stale_date = data_date != requested_date
                 summary = []
                 for r in payload["data"]:
@@ -578,22 +586,43 @@ def parse_mi_margn(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def parse_bwibbu(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """解析 TWSE BWIBBU_d（個股日本益比、殖利率及股價淨值比）。"""
-    if not isinstance(payload, dict) or payload.get("stat") != "OK" or not payload.get("data"):
+    """解析 TWSE BWIBBU_d（個股日本益比、殖利率及股價淨值比；支援 7 欄與 8 欄 schema）。"""
+    if not isinstance(payload, dict) or payload.get("stat") != "OK":
         return {}
+    raw_fields = payload.get("fields") or []
+    rows = payload.get("data") or []
+    if not rows and payload.get("tables"):
+        tbl = payload["tables"][0]
+        if isinstance(tbl, dict):
+            raw_fields = tbl.get("fields") or raw_fields
+            rows = tbl.get("data") or []
+    if not rows:
+        return {}
+
+    fields = [str(f).replace(" ", "") for f in raw_fields]
+    if fields:
+        idx_code = next((i for i, f in enumerate(fields) if "證券代號" in f), 0)
+        idx_name = next((i for i, f in enumerate(fields) if "證券名稱" in f), 1)
+        idx_yield = next((i for i, f in enumerate(fields) if "殖利率" in f), 3)
+        idx_pe = next((i for i, f in enumerate(fields) if "本益比" in f), 5)
+        idx_pb = next((i for i, f in enumerate(fields) if "股價淨值比" in f), 6)
+    else:
+        idx_code, idx_name, idx_yield, idx_pe, idx_pb = 0, 1, 3, 5, 6
+
+    min_len = max(idx_code, idx_name, idx_yield, idx_pe, idx_pb) + 1
     out: dict[str, dict[str, Any]] = {}
-    for r in payload["data"]:
-        if not isinstance(r, list) or len(r) < 7:
+    for r in rows:
+        if not isinstance(r, list) or len(r) < min_len:
             continue
-        code = str(r[0]).strip()
+        code = str(r[idx_code]).strip()
         if not code:
             continue
         out[code] = {
             "code": code,
-            "name": str(r[1]).strip(),
-            "dividend_yield": _parse_num(r[3]),
-            "pe_ratio": _parse_num(r[5]),
-            "pb_ratio": _parse_num(r[6]),
+            "name": str(r[idx_name]).strip(),
+            "dividend_yield": _parse_num(r[idx_yield]),
+            "pe_ratio": _parse_num(r[idx_pe]),
+            "pb_ratio": _parse_num(r[idx_pb]),
         }
     return out
 
@@ -753,6 +782,10 @@ def fetch_twse_mi_margn(
             parsed = parse_mi_margn(payload)
             if parsed:
                 data_date = _normalize_iso_date(payload.get("date", ymd)) or cursor.strftime("%Y-%m-%d")
+                if data_date > requested_date:
+                    # 防未來資料：payload 日期晚於請求日 → 拒收並回退前一日
+                    cursor -= timedelta(days=1)
+                    continue
                 is_stale_date = data_date != requested_date
                 return {
                     "status": "非當日資料(已回退)" if is_stale_date else "已收盤",
@@ -798,6 +831,10 @@ def fetch_twse_bwibbu(
             parsed = parse_bwibbu(payload)
             if parsed:
                 data_date = _normalize_iso_date(payload.get("date", ymd)) or cursor.strftime("%Y-%m-%d")
+                if data_date > requested_date:
+                    # 防未來資料：payload 日期晚於請求日 → 拒收並回退前一日
+                    cursor -= timedelta(days=1)
+                    continue
                 is_stale_date = data_date != requested_date
                 return {
                     "status": "非當日資料(已回退)" if is_stale_date else "已收盤",
@@ -843,6 +880,10 @@ def fetch_twse_twtb4u(
             parsed = parse_twtb4u(payload)
             if parsed:
                 data_date = _normalize_iso_date(payload.get("date", ymd)) or cursor.strftime("%Y-%m-%d")
+                if data_date > requested_date:
+                    # 防未來資料：payload 日期晚於請求日 → 拒收並回退前一日
+                    cursor -= timedelta(days=1)
+                    continue
                 is_stale_date = data_date != requested_date
                 return {
                     "status": "非當日資料(已回退)" if is_stale_date else "已收盤",

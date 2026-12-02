@@ -40,11 +40,27 @@ def parse_args() -> argparse.Namespace:
 
 
 def _extract_watchlist_codes(premarket: dict) -> set[str]:
-    wl = premarket.get("watchlist") or {}
+    if not isinstance(premarket, dict):
+        return set()
+    wl = premarket.get("watchlist")
+    if not isinstance(wl, dict):
+        wl = premarket
     codes: set[str] = set()
     for key in ("swing", "daytrade", "broker", "dedup_codes"):
-        for c in wl.get(key) or []:
-            raw = c.get("code") if isinstance(c, dict) else c
+        bucket = wl.get(key)
+        if isinstance(bucket, dict):
+            bucket = (
+                bucket.get("candidates")
+                or bucket.get("items")
+                or bucket.get("stocks")
+                or bucket.get("picks")
+                or bucket.get("codes")
+                or []
+            )
+        if not isinstance(bucket, list):
+            continue
+        for c in bucket:
+            raw = (c.get("code") or c.get("stock_id")) if isinstance(c, dict) else c
             s = str(raw or "").strip()
             if s.isdigit() and len(s) == 4:
                 codes.add(s)

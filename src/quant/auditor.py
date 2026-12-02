@@ -253,6 +253,7 @@ def _normalize_watchlist_entries(raw_list: Any) -> list[dict[str, Any]]:
             raw_list.get("candidates")
             or raw_list.get("items")
             or raw_list.get("stocks")
+            or raw_list.get("picks")
             or raw_list.get("codes")
             or []
         )
@@ -265,7 +266,7 @@ def _normalize_watchlist_entries(raw_list: Any) -> list[dict[str, Any]]:
                 seen.add(code)
                 entries.append({"code": code})
         elif isinstance(item, dict):
-            code = str(item.get("code") or "").strip()
+            code = str(item.get("code") or item.get("stock_id") or "").strip()
             if COMMON_STOCK_RE.match(code) and code not in seen:
                 seen.add(code)
                 entries.append(dict(item, code=code))
@@ -527,10 +528,12 @@ def audit_premarket_watchlist(
 
             if sl_hit:
                 exit_reason = "sl_hit"
-                realized_return = round((stop_loss - o) / o, 6) if (stop_loss is not None and o > 0) else None
+                sl_exit_px = min(o, stop_loss) if (stop_loss is not None) else None
+                realized_return = round((sl_exit_px - o) / o, 6) if (sl_exit_px is not None and o > 0) else None
             elif tp_hit:
                 exit_reason = "tp_hit"
-                realized_return = round((take_profit - o) / o, 6) if (take_profit is not None and o > 0) else None
+                tp_exit_px = max(o, take_profit) if (take_profit is not None) else None
+                realized_return = round((tp_exit_px - o) / o, 6) if (tp_exit_px is not None and o > 0) else None
             else:
                 exit_reason = "close"
                 realized_return = o2c_ret

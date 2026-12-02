@@ -513,3 +513,49 @@ def test_audit_exposes_audited_count_items_and_unwraps_nested_candidate_dicts() 
     assert "2330" not in item_codes
     assert [r["code"] for r in res["swing_audit"]] == ["2317", "2603"]
     assert [r["code"] for r in res["daytrade_audit"]] == ["2303"]
+
+
+def test_audit_gap_down_below_sl_and_gap_up_above_tp_clamp_to_open() -> None:
+    """Fix Spec 1: gap-down below SL and gap-up above TP clamp to open (0.0 gross, <0 net) without sign inversion."""
+    from src.quant.auditor import audit_watchlist
+
+    wl = {
+        "date": "2026-11-27",
+        "swing": [
+            {"code": "2317", "stop_loss": 97.0, "take_profit": 106.0},
+            {"code": "2603", "stop_loss": 95.0, "take_profit": 106.0},
+        ],
+        "daytrade": [],
+    }
+    close_facts = {
+        "date": "2026-11-27",
+        "is_stale_date": False,
+        "taiex": {"ret": 0.0},
+        "watchlist_official_ohlc": {
+            "2317": {"code": "2317", "open": 90.0, "high": 92.0, "low": 88.0, "close": 91.0, "prev_close": 100.0},
+            "2603": {"code": "2603", "open": 110.0, "high": 112.0, "low": 108.0, "close": 111.0, "prev_close": 100.0},
+        },
+    }
+    res = audit_watchlist(wl, close_facts, target_date="2026-11-27")
+    by_code = {r["code"]: r for r in res["swing_audit"]}
+    assert by_code["2317"]["sl_hit"] is True
+    assert by_code["2317"]["realized_return"] == 0.0
+    assert by_code["2317"]["net_ret_est"] < 0.0
+    assert by_code["2317"]["verdict"] == "失效"
+    assert by_code["2603"]["tp_hit"] is True
+    assert by_code["2603"]["realized_return"] == 0.0
+    assert by_code["2603"]["net_ret_est"] < 0.0
+    assert by_code["2603"]["verdict"] == "收盤站穩"
+    assert res["summary"]["swing"]["hit_rate"] == 0.0
+
+
+def test_normalize_watchlist_entries_supports_stock_id_and_nested_picks() -> None:
+    """Fix Spec 5: _normalize_watchlist_entries accepts stock_id and nested picks buckets."""
+    from src.quant.auditor import _normalize_watchlist_entries
+
+    assert _normalize_watchlist_entries([{"stock_id": "2317"}]) == [{"stock_id": "2317", "code": "2317"}]
+    assert _normalize_watchlist_entries({"picks": [{"stock_id": "2603"}, {"code": "2303"}]}) == [
+        {"stock_id": "2603", "code": "2603"},
+        {"code": "2303"},
+    ]
+

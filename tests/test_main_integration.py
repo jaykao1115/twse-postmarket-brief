@@ -89,3 +89,14 @@ def test_build_review_prompt_strips_market_snapshot_and_embeds_audit_metrics() -
     assert "deterministic_audit_metrics" in prompt
     assert "sw_sector_flow_20d_k5" in prompt
     assert "watchlist_only_no_auto_trade" in prompt
+
+
+def test_extract_watchlist_codes_unwraps_nested_candidate_dicts_and_stock_id() -> None:
+    """Fix Spec 5: _extract_watchlist_codes unwraps nested candidates/items/stocks/picks/codes dicts and stock_id."""
+    nested = {
+        "swing": {"candidates": [{"code": "2317"}, {"stock_id": "2603"}]},
+        "daytrade": {"candidates": [{"code": "2303"}]},
+    }
+    assert main_mod._extract_watchlist_codes(nested) == {"2317", "2603", "2303"}
+    assert main_mod._extract_watchlist_codes({"found": True, "watchlist": nested}) == {"2317", "2603", "2303"}
+

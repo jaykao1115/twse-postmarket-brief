@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+import pytest
+
 from src.collectors import twse_close
 from src.config import TAIPEI_TZ
 
@@ -416,4 +418,109 @@ def test_fetch_tpex_dict_tables_and_snapshot_json_serializable(monkeypatch: Any)
     assert isinstance(facts["_market_snapshot"]["notice_codes"], list)
     assert facts["is_stale_date"] is False
     assert "2409" in serialized
+
+
+@pytest.mark.parametrize(
+    "fetcher_name",
+    [
+        "fetch_mi_index_close",
+        "fetch_twse_bfi82u_close",
+        "fetch_twse_mi_margn",
+        "fetch_twse_bwibbu",
+        "fetch_twse_twtb4u",
+    ],
+)
+def test_twse_fetchers_reject_future_payload_date_and_rollback(monkeypatch: Any, fetcher_name: str) -> None:
+    """Fix Spec 2: all 5 TWSE fetchers reject future payload date 20261130 when requesting 2026-11-27 and roll back to 2026-11-26."""
+
+    def _payload_for(date_ymd: str) -> dict[str, Any]:
+        if fetcher_name == "fetch_mi_index_close":
+            p = _sample_mi_index_payload(True)
+            p["date"] = date_ymd
+            return p
+        if fetcher_name == "fetch_twse_bfi82u_close":
+            return {
+                "stat": "OK",
+                "date": date_ymd,
+                "data": [["外資及陸資(不含外資自營商)", "100,000,000,000", "90,000,000,000", "10,000,000,000"]],
+            }
+        if fetcher_name == "fetch_twse_mi_margn":
+            return {
+                "stat": "OK",
+                "date": date_ymd,
+                "tables": [
+                    {
+                        "title": "115年11月26日 融資融券彙總",
+                        "data": [
+                            ["2317", "鴻海", "500", "300", "0", "10,000", "10,200", "50,000", "10", "5", "0", "1,000", "980", "5,000", "0", ""]
+                        ],
+                    }
+                ],
+            }
+        if fetcher_name == "fetch_twse_bwibbu":
+            return {
+                "stat": "OK",
+                "date": date_ymd,
+                "fields": ["證券代號", "證券名稱", "收盤價", "殖利率(%)", "股利年度", "本益比", "股價淨值比", "財報年/季"],
+                "data": [["2317", "鴻海", "200.0", "2.75", "114", "15.20", "1.85", "115/3"]],
+            }
+        if fetcher_name == "fetch_twse_twtb4u":
+            return {
+                "stat": "OK",
+                "date": date_ymd,
+                "tables": [
+                    {
+                        "title": "115年11月26日 當日沖銷交易標的及成交量值",
+                        "fields": ["證券代號", "證券名稱", "暫停現股賣出後現股當沖註記", "當日沖銷交易成交股數", "當日沖銷交易買進成交金額", "當日沖銷交易賣出成交金額"],
+                        "data": [["2317", "鴻海", "", "1,000,000", "200,000,000", "201,000,000"]],
+                    }
+                ],
+            }
+        raise AssertionError(f"Unknown fetcher: {fetcher_name}")
+
+    def fake_get(url: str, timeout: int = 25) -> dict[str, Any]:
+        if "20261127" in url:
+            return _payload_for("20261130")  # future look-ahead payload!
+        if "20261126" in url:
+            return _payload_for("20261126")
+        return {"stat": "NO"}
+
+    monkeypatch.setattr(twse_close, "_http_get_json", fake_get)
+    dt = _dt("2026-11-27")
+    if fetcher_name == "fetch_mi_index_close":
+        res = twse_close.fetch_mi_index_close(dt, {"2317"})
+    elif fetcher_name == "fetch_twse_bfi82u_close":
+        res = twse_close.fetch_twse_bfi82u_close(dt)
+    else:
+        res = getattr(twse_close, fetcher_name)(dt, {"2317"})
+
+    assert res["requested_date"] == "2026-11-27"
+    assert res["data_date"] == "2026-11-26"
+    assert res["is_stale_date"] is True
+
+
+def test_parse_bwibbu_supports_both_8_col_and_7_col_schemas() -> None:
+    """Fix Spec 8: parse_bwibbu dynamically resolves columns for both 8-col (with 收盤價) and 7-col schemas."""
+    payload_8col = {
+        "stat": "OK",
+        "fields": ["證券代號", "證券名稱", "收盤價", "殖利率(%)", "股利年度", "本益比", "股價淨值比", "財報年/季"],
+        "data": [["2317", "鴻海", "200.0", "2.75", "114", "15.20", "1.85", "115/3"]],
+    }
+    res8 = twse_close.parse_bwibbu(payload_8col)
+    assert res8["2317"]["name"] == "鴻海"
+    assert res8["2317"]["dividend_yield"] == 2.75
+    assert res8["2317"]["pe_ratio"] == 15.20
+    assert res8["2317"]["pb_ratio"] == 1.85
+
+    payload_7col = {
+        "stat": "OK",
+        "fields": ["證券代號", "證券名稱", "殖利率(%)", "股利年度", "本益比", "股價淨值比", "財報年/季"],
+        "data": [["2317", "鴻海", "2.75", "114", "15.20", "1.85", "115/3"]],
+    }
+    res7 = twse_close.parse_bwibbu(payload_7col)
+    assert res7["2317"]["name"] == "鴻海"
+    assert res7["2317"]["dividend_yield"] == 2.75
+    assert res7["2317"]["pe_ratio"] == 15.20
+    assert res7["2317"]["pb_ratio"] == 1.85
+
 
