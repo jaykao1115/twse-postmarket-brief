@@ -56,6 +56,14 @@ def _extract_json_block(text: str) -> dict[str, Any]:
                     return parsed
             except json.JSONDecodeError as exc:
                 last_err = exc
+                if "Extra data" in str(exc):
+                    try:
+                        decoder = json.JSONDecoder(strict=False)
+                        obj, _ = decoder.raw_decode(attempt_str.lstrip())
+                        if isinstance(obj, dict):
+                            return obj
+                    except json.JSONDecodeError:
+                        pass
 
     if last_err is not None:
         raise last_err

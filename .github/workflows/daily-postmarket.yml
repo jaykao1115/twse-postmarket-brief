@@ -1,9 +1,10 @@
-name: Daily TWSE Post-Market Review (18:00 TST)
+name: Daily TWSE Post-Market Review (17:45 TST)
 
 on:
   schedule:
-    # 週一至週五 18:00 台灣時間 (UTC+8) = 10:00 UTC
-    - cron: '0 10 * * 1-5'
+    # 備援排程：避開 10:00 UTC 整點塞車尖峰（UTC 週一～週五 09:41 = 台灣時間 17:41 TST，約 17:45 送達）
+    # 若已透過 Cloudflare Worker / cron-job.org 呼叫 workflow_dispatch 準點產出，此備援排程會自動略過不重複推播
+    - cron: '41 9 * * 1-5'
   workflow_dispatch:
     inputs:
       target_date:
@@ -42,23 +43,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check if today's review already delivered (schedule dedup guard)
+        id: dedup
+        run: |
+          TODAY=$(date +%Y-%m-%d)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "reports/${TODAY}/twse_close_facts_${TODAY}.json" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "今日 (${TODAY}) 盤後檢討已由準點排程產出並歸檔，略過 GitHub 備援 schedule 以避免重複推播。"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python 3.12
+        if: steps.dedup.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: 'pip'
 
       - name: Install CJK fonts & PDF tools
+        if: steps.dedup.outputs.skip != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y fonts-noto-cjk poppler-utils
 
       - name: Install Python dependencies & Playwright Chromium
+        if: steps.dedup.outputs.skip != 'true'
         run: |
           pip install -r requirements.txt
           playwright install chromium
 
       - name: Run Post-Market Review pipeline
+        if: steps.dedup.outputs.skip != 'true'
         run: |
           ARGS=""
           if [ -n "${{ github.event.inputs.target_date }}" ]; then
@@ -73,6 +89,7 @@ jobs:
           python -m src.main $ARGS
 
       - name: Upload daily review artifact
+        if: steps.dedup.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: twse-postmarket-brief-${{ github.run_id }}
@@ -80,6 +97,7 @@ jobs:
           retention-days: 30
 
       - name: Commit & archive reviews to repository
+        if: steps.dedup.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
