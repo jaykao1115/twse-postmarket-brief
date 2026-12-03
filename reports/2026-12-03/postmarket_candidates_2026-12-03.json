@@ -1,0 +1,184 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-03",
+  "signal_date": "2026-12-03",
+  "is_stale_date": false,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "single_day_proxy",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": true,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": 0.019177,
+      "breadth_up": 907,
+      "breadth_down": 111,
+      "foreign_net_billion_twd": 343.77
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 251,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "2428",
+        "name": "興勤",
+        "close": 170.0,
+        "adv20_twd": 90311489.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.3583,
+        "factors": {
+          "industry_rs_20d": 1.4208,
+          "inst_flow_5d_adv20": 1.3188,
+          "risk_adj_rs_20d": 2.5136,
+          "low_vol_20d": -0.1302
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 2,
+        "code": "2481",
+        "name": "強茂",
+        "close": 107.5,
+        "adv20_twd": 538941396.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.2287,
+        "factors": {
+          "industry_rs_20d": 2.8794,
+          "inst_flow_5d_adv20": 0.604,
+          "risk_adj_rs_20d": 1.6868,
+          "low_vol_20d": -1.039
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 3,
+        "code": "2353",
+        "name": "宏碁",
+        "close": 29.05,
+        "adv20_twd": 493744701.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.2153,
+        "factors": {
+          "industry_rs_20d": 1.022,
+          "inst_flow_5d_adv20": 2.0986,
+          "risk_adj_rs_20d": 1.7298,
+          "low_vol_20d": -0.242
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 4,
+        "code": "2441",
+        "name": "超豐",
+        "close": 103.5,
+        "adv20_twd": 188577041.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.1859,
+        "factors": {
+          "industry_rs_20d": 0.7158,
+          "inst_flow_5d_adv20": 1.5402,
+          "risk_adj_rs_20d": 2.0158,
+          "low_vol_20d": 0.4107
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 5,
+        "code": "4960",
+        "name": "誠美材",
+        "close": 26.2,
+        "adv20_twd": 169877306.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.1283,
+        "factors": {
+          "industry_rs_20d": 2.5136,
+          "inst_flow_5d_adv20": 0.273,
+          "risk_adj_rs_20d": 1.8826,
+          "low_vol_20d": -0.8233
+        },
+        "is_punish": false,
+        "is_notice": false
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": false,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "3045",
+        "name": "台灣大",
+        "close": 121.0,
+        "adv20_twd": 1604342505.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.4596,
+        "factors": {
+          "anti_chase_5d": 2.2146,
+          "inst_net_val_adv20": 1.8627,
+          "ft_consensus_strength": 1.318,
+          "vol_surge_20d": 0.0
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false
+      },
+      {
+        "rank": 2,
+        "code": "2412",
+        "name": "中華電",
+        "close": 159.5,
+        "adv20_twd": 3038445769.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.1896,
+        "factors": {
+          "anti_chase_5d": 1.8627,
+          "inst_net_val_adv20": 0.6605,
+          "ft_consensus_strength": 1.8627,
+          "vol_surge_20d": 0.0
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false
+      },
+      {
+        "rank": 3,
+        "code": "2548",
+        "name": "華固",
+        "close": 96.1,
+        "adv20_twd": 108996193.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.137,
+        "factors": {
+          "anti_chase_5d": 0.807,
+          "inst_net_val_adv20": 1.5715,
+          "ft_consensus_strength": 2.008,
+          "vol_surge_20d": 0.0
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false
+      }
+    ]
+  }
+}
