@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-03",
-  "markdown": "2026-12-03/台股盤後檢討_2026-12-03.md",
-  "pdf": "2026-12-03/台股盤後檢討_2026-12-03_手機版.pdf",
-  "audit_metrics": "2026-12-03/audit_metrics_2026-12-03.json",
-  "candidates": "2026-12-03/postmarket_candidates_2026-12-03.json",
+  "date": "2026-12-04",
+  "markdown": "2026-12-04/台股盤後檢討_2026-12-04.md",
+  "pdf": "2026-12-04/台股盤後檢討_2026-12-04_手機版.pdf",
+  "audit_metrics": "2026-12-04/audit_metrics_2026-12-04.json",
+  "candidates": "2026-12-04/postmarket_candidates_2026-12-04.json",
   "verified": {
     "passed": true,
-    "file_size_bytes": 464384,
+    "file_size_bytes": 486174,
     "page_count": 1,
     "dimensions_pt": "337.92x600.0",
     "dom_overflow_px": 0,
