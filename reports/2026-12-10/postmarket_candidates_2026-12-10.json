@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-10",
+  "signal_date": "2026-12-10",
+  "is_stale_date": true,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "single_day_proxy",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": false,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": 0.006389,
+      "breadth_up": 853,
+      "breadth_down": 145,
+      "foreign_net_billion_twd": -82.98
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 264,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "3209",
+        "name": "全科",
+        "close": 46.9,
+        "adv20_twd": 79298787.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.6339,
+        "factors": {
+          "industry_rs_20d": 2.8953,
+          "inst_flow_5d_adv20": 0.8457,
+          "risk_adj_rs_20d": 2.5313,
+          "low_vol_20d": -0.3945
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 2,
+        "code": "6719",
+        "name": "力智",
+        "close": 170.0,
+        "adv20_twd": 39473005.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.3145,
+        "factors": {
+          "industry_rs_20d": 0.6333,
+          "inst_flow_5d_adv20": 1.5989,
+          "risk_adj_rs_20d": 2.119,
+          "low_vol_20d": 0.975
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 3,
+        "code": "2451",
+        "name": "創見",
+        "close": 231.5,
+        "adv20_twd": 262919477.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.2868,
+        "factors": {
+          "industry_rs_20d": 1.2375,
+          "inst_flow_5d_adv20": 0.3843,
+          "risk_adj_rs_20d": 2.8953,
+          "low_vol_20d": 0.4781
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 4,
+        "code": "5388",
+        "name": "中磊",
+        "close": 71.9,
+        "adv20_twd": 182616953.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.2453,
+        "factors": {
+          "industry_rs_20d": 1.0882,
+          "inst_flow_5d_adv20": 1.7533,
+          "risk_adj_rs_20d": 1.7108,
+          "low_vol_20d": 0.2641
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 5,
+        "code": "3035",
+        "name": "智原",
+        "close": 185.0,
+        "adv20_twd": 1260561585.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.2373,
+        "factors": {
+          "industry_rs_20d": 2.2186,
+          "inst_flow_5d_adv20": 0.2153,
+          "risk_adj_rs_20d": 2.3467,
+          "low_vol_20d": -0.3437
+        },
+        "is_punish": false,
+        "is_notice": false
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": true,
+    "candidates": []
+  }
+}
