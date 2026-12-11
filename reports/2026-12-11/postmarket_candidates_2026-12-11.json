@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-11",
+  "signal_date": "2026-12-11",
+  "is_stale_date": true,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "single_day_proxy",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": false,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": -0.053131,
+      "breadth_up": 45,
+      "breadth_down": 1009,
+      "foreign_net_billion_twd": -501.88
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 327,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "1210",
+        "name": "大成",
+        "close": 52.7,
+        "adv20_twd": 148402839.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 2.1941,
+        "factors": {
+          "industry_rs_20d": 1.8949,
+          "inst_flow_5d_adv20": 2.9618,
+          "risk_adj_rs_20d": 2.204,
+          "low_vol_20d": 1.6706
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 2,
+        "code": "2254",
+        "name": "巨鎧精密-創",
+        "close": 124.5,
+        "adv20_twd": 156163231.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 2.1367,
+        "factors": {
+          "industry_rs_20d": 1.8097,
+          "inst_flow_5d_adv20": 1.0437,
+          "risk_adj_rs_20d": 2.9618,
+          "low_vol_20d": 2.9618
+        },
+        "is_punish": false,
+        "is_notice": true
+      },
+      {
+        "rank": 3,
+        "code": "2633",
+        "name": "台灣高鐵",
+        "close": 25.4,
+        "adv20_twd": 90650836.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 2.1209,
+        "factors": {
+          "industry_rs_20d": 1.7024,
+          "inst_flow_5d_adv20": 1.8949,
+          "risk_adj_rs_20d": 2.6055,
+          "low_vol_20d": 2.4254
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 4,
+        "code": "1215",
+        "name": "卜蜂",
+        "close": 103.0,
+        "adv20_twd": 44054891.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 2.0164,
+        "factors": {
+          "industry_rs_20d": 1.5709,
+          "inst_flow_5d_adv20": 1.6706,
+          "risk_adj_rs_20d": 2.4254,
+          "low_vol_20d": 2.6055
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 5,
+        "code": "2105",
+        "name": "正新",
+        "close": 28.85,
+        "adv20_twd": 97334058.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.834,
+        "factors": {
+          "industry_rs_20d": 1.202,
+          "inst_flow_5d_adv20": 1.9966,
+          "risk_adj_rs_20d": 2.0563,
+          "low_vol_20d": 2.3007
+        },
+        "is_punish": false,
+        "is_notice": false
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": true,
+    "candidates": []
+  }
+}
