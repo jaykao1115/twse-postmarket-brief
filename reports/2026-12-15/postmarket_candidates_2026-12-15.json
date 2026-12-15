@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-15",
+  "signal_date": "2026-12-15",
+  "is_stale_date": true,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "single_day_proxy",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": false,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": -0.025011,
+      "breadth_up": 199,
+      "breadth_down": 797,
+      "foreign_net_billion_twd": -89.77
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 293,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "2412",
+        "name": "中華電",
+        "close": 172.5,
+        "adv20_twd": 2837087900.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.9806,
+        "factors": {
+          "industry_rs_20d": 1.5865,
+          "inst_flow_5d_adv20": 2.5677,
+          "risk_adj_rs_20d": 2.5677,
+          "low_vol_20d": 1.1039
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 2,
+        "code": "1215",
+        "name": "卜蜂",
+        "close": 106.0,
+        "adv20_twd": 76974880.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.9097,
+        "factors": {
+          "industry_rs_20d": 1.9498,
+          "inst_flow_5d_adv20": 2.3853,
+          "risk_adj_rs_20d": 2.2589,
+          "low_vol_20d": 0.8187
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 3,
+        "code": "2474",
+        "name": "可成",
+        "close": 202.5,
+        "adv20_twd": 292992814.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.7915,
+        "factors": {
+          "industry_rs_20d": 1.2399,
+          "inst_flow_5d_adv20": 2.9279,
+          "risk_adj_rs_20d": 1.8012,
+          "low_vol_20d": 1.1863
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 4,
+        "code": "1229",
+        "name": "聯華",
+        "close": 40.9,
+        "adv20_twd": 71796727.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.6931,
+        "factors": {
+          "industry_rs_20d": 1.1198,
+          "inst_flow_5d_adv20": 2.0798,
+          "risk_adj_rs_20d": 2.0798,
+          "low_vol_20d": 1.5865
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 5,
+        "code": "2504",
+        "name": "國產",
+        "close": 31.55,
+        "adv20_twd": 32825740.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.5837,
+        "factors": {
+          "industry_rs_20d": 1.3174,
+          "inst_flow_5d_adv20": 1.8955,
+          "risk_adj_rs_20d": 1.8955,
+          "low_vol_20d": 1.2038
+        },
+        "is_punish": false,
+        "is_notice": false
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": true,
+    "candidates": []
+  }
+}
