@@ -1,0 +1,184 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-16",
+  "signal_date": "2026-12-16",
+  "is_stale_date": true,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "single_day_proxy",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": true,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": 0.021175,
+      "breadth_up": 715,
+      "breadth_down": 281,
+      "foreign_net_billion_twd": 0.56
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 306,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "2353",
+        "name": "宏碁",
+        "close": 28.3,
+        "adv20_twd": 480961737.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 2.1754,
+        "factors": {
+          "industry_rs_20d": 2.9413,
+          "inst_flow_5d_adv20": 2.0288,
+          "risk_adj_rs_20d": 2.9413,
+          "low_vol_20d": 0.2525
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 2,
+        "code": "8422",
+        "name": "可寧衛*",
+        "close": 23.0,
+        "adv20_twd": 93955223.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.6261,
+        "factors": {
+          "industry_rs_20d": 0.7702,
+          "inst_flow_5d_adv20": 2.9413,
+          "risk_adj_rs_20d": 1.9684,
+          "low_vol_20d": 0.8381
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 3,
+        "code": "2377",
+        "name": "微星",
+        "close": 120.0,
+        "adv20_twd": 490558802.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.6115,
+        "factors": {
+          "industry_rs_20d": 1.7795,
+          "inst_flow_5d_adv20": 1.8209,
+          "risk_adj_rs_20d": 2.4012,
+          "low_vol_20d": 0.1108
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 4,
+        "code": "7749",
+        "name": "意騰-KY",
+        "close": 238.0,
+        "adv20_twd": 33978632.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.4489,
+        "factors": {
+          "industry_rs_20d": 1.8209,
+          "inst_flow_5d_adv20": 2.4012,
+          "risk_adj_rs_20d": 1.6385,
+          "low_vol_20d": -0.5367
+        },
+        "is_punish": false,
+        "is_notice": false
+      },
+      {
+        "rank": 5,
+        "code": "1477",
+        "name": "聚陽",
+        "close": 276.0,
+        "adv20_twd": 516482424.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.4374,
+        "factors": {
+          "industry_rs_20d": 0.7268,
+          "inst_flow_5d_adv20": 2.5827,
+          "risk_adj_rs_20d": 1.7048,
+          "low_vol_20d": 0.7376
+        },
+        "is_punish": false,
+        "is_notice": false
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": false,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "2385",
+        "name": "群光",
+        "close": 93.8,
+        "adv20_twd": 142098326.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.1255,
+        "factors": {
+          "anti_chase_5d": 0.45,
+          "inst_net_val_adv20": 1.9277,
+          "ft_consensus_strength": 2.0344,
+          "vol_surge_20d": 0.0
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false
+      },
+      {
+        "rank": 2,
+        "code": "8454",
+        "name": "富邦媒",
+        "close": 199.0,
+        "adv20_twd": 144314034.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 0.9607,
+        "factors": {
+          "anti_chase_5d": 0.2117,
+          "inst_net_val_adv20": 1.2224,
+          "ft_consensus_strength": 2.3664,
+          "vol_surge_20d": 0.0
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false
+      },
+      {
+        "rank": 3,
+        "code": "8112",
+        "name": "至上",
+        "close": 75.0,
+        "adv20_twd": 354232504.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 0.9014,
+        "factors": {
+          "anti_chase_5d": -0.8183,
+          "inst_net_val_adv20": 1.8393,
+          "ft_consensus_strength": 2.7484,
+          "vol_surge_20d": 0.0
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false
+      }
+    ]
+  }
+}
