@@ -198,7 +198,7 @@ def test_aggregate_weekly_audits_holiday_week_zero_days(tmp_path: Path):
 
 
 def test_aggregate_weekly_audits_normal_and_stale_counts(tmp_path: Path):
-    dates = ["2026-12-14", "2026-12-15", "2026-12-16"]
+    dates = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]
     _make_day_files(
         tmp_path,
         "2026-12-14",
@@ -210,6 +210,7 @@ def test_aggregate_weekly_audits_normal_and_stale_counts(tmp_path: Path):
             _sample_item("9939", "daytrade", -0.01, verdict="觸發未守", price_cap_violation=True),
         ],
     )
+    # 盤後 17:41 常見情境：核心收盤價 twse_mi_index 新鮮，僅晚間融資券等非核心來源陳舊
     _make_day_files(
         tmp_path,
         "2026-12-15",
@@ -218,17 +219,27 @@ def test_aggregate_weekly_audits_normal_and_stale_counts(tmp_path: Path):
         taiex_ret=-0.01,
         items=[_sample_item("2385", "swing", 0.03, verdict="收盤站穩", is_punish=True)],
     )
+    # 核心收盤價本身陳舊（真正回退日），應排除於 non_stale_days 之外
+    _make_day_files(
+        tmp_path,
+        "2026-12-16",
+        is_stale=True,
+        mi_stale=True,
+        taiex_ret=0.0,
+        items=[_sample_item("2330", "swing", 0.01, verdict="收盤站穩")],
+    )
 
     artifacts = load_week_artifacts(tmp_path, dates)
     summary = aggregate_weekly_audits("2026-W51", dates, artifacts)
 
-    assert summary["coverage"]["trading_days_found"] == 2
-    assert summary["coverage"]["non_stale_days"] == 1
-    assert summary["coverage"]["stale_dates"] == ["2026-12-15"]
-    assert summary["coverage"]["missing_dates"] == ["2026-12-16"]
+    assert summary["coverage"]["trading_days_found"] == 3
+    assert summary["coverage"]["non_stale_days"] == 2
+    assert summary["coverage"]["stale_dates"] == ["2026-12-16"]
+    assert summary["coverage"]["partial_stale_dates"] == ["2026-12-15"]
+    assert summary["coverage"]["missing_dates"] == ["2026-12-17"]
     assert summary["coverage"]["mi_index_fresh_dates"] == ["2026-12-14", "2026-12-15"]
-    assert summary["overall"]["total_picks"] == 3
-    assert summary["overall"]["hit_rate"] == pytest.approx(2 / 3, abs=1e-4)
+    assert summary["overall"]["total_picks"] == 4
+    assert summary["overall"]["hit_rate"] == pytest.approx(3 / 4, abs=1e-4)
     assert summary["compliance"]["price_cap_violations"] == 1
     assert summary["compliance"]["punish_violations"] == 1
     assert summary["compliance"]["all_compliant"] is False

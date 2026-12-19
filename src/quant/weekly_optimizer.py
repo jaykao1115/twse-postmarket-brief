@@ -421,6 +421,7 @@ def aggregate_weekly_audits(
     by_date = artifacts.get("by_date", {})
     missing_dates: list[str] = []
     stale_dates: list[str] = []
+    partial_stale_dates: list[str] = []
     mi_index_fresh_dates: list[str] = []
     stale_source_breakdown: dict[str, list[str]] = {}
     daily_breakdown: list[dict[str, Any]] = []
@@ -462,9 +463,15 @@ def aggregate_weekly_audits(
             )
             continue
 
-        is_stale = bool(audit.get("is_stale_date"))
+        audit_is_stale = bool(audit.get("is_stale_date"))
+        # 盤後 17:41 執行時，twse_mi_margn（21:00 後公布）與 twse_twtb4u 等非核心來源常未更新，
+        # 會導致頂層 audit_metrics.is_stale_date=True。若核心收盤價來源 twse_mi_index 為當日新鮮資料，
+        # 則該日視為有效（僅記錄於 partial_stale_dates 揭露）；僅在核心價位本身陳舊或缺少 close_facts 時視為陳舊日。
+        is_stale = mi_is_stale if mi_is_stale is not None else audit_is_stale
         if is_stale:
             stale_dates.append(d)
+        elif audit_is_stale:
+            partial_stale_dates.append(d)
 
         taiex_ret = _safe_float(audit.get("taiex_ret"))
         taiex_by_date[d] = taiex_ret
@@ -491,8 +498,9 @@ def aggregate_weekly_audits(
         daily_breakdown.append(
             {
                 "date": d,
-                "status": "stale" if is_stale else "fresh",
+                "status": "stale" if is_stale else ("partial_stale" if audit_is_stale else "fresh"),
                 "is_stale_date": is_stale,
+                "audit_is_stale_date": audit_is_stale,
                 "mi_index_stale": mi_is_stale,
                 "audited_count": len(raw_items),
                 "taiex_ret": taiex_ret,
@@ -538,6 +546,7 @@ def aggregate_weekly_audits(
             "non_stale_days": non_stale_days,
             "missing_dates": missing_dates,
             "stale_dates": stale_dates,
+            "partial_stale_dates": partial_stale_dates,
             "mi_index_fresh_dates": mi_index_fresh_dates,
             "stale_source_breakdown": stale_source_breakdown,
             "coverage_ratio": coverage_ratio,
@@ -889,9 +898,10 @@ def render_weekly_markdown(
         "",
         f"- 預期交易日數：{cov.get('expected_days', 0)} 日",
         f"- 實際取得稽核日數：{cov.get('trading_days_found', 0)} 日（覆蓋率 {_fmt_pct(_safe_float(cov.get('coverage_ratio')))}）",
-        f"- 非陳舊交易日數：{cov.get('non_stale_days', 0)} 日",
+        f"- 非陳舊交易日數（核心收盤價新鮮）：{cov.get('non_stale_days', 0)} 日",
         f"- 缺漏日期：{_join_strs(cov.get('missing_dates'))}",
-        f"- 陳舊標記日期（`audit_metrics.is_stale_date=true`）：{_join_strs(cov.get('stale_dates'))}",
+        f"- 核心價位陳舊日期：{_join_strs(cov.get('stale_dates'))}",
+        f"- 非核心來源未更新日期（如融資券／當沖統計，不影響校準）：{_join_strs(cov.get('partial_stale_dates'))}",
         f"- `twse_mi_index` 當日新鮮日期：{_join_strs(cov.get('mi_index_fresh_dates'))}",
         f"- 休市週判定：{'是（無交易日資料）' if cov.get('is_holiday_week') else '否'}",
         "",
