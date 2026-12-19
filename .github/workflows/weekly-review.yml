@@ -1,0 +1,110 @@
+name: Weekly TWSE Strategy Review (Sat 05:35 TST)
+
+on:
+  schedule:
+    # 備援排程：UTC 週五 21:35 = 台灣時間週六 05:35 TST（台指期週五夜盤 05:00 TST 與美股收盤後）
+    # 若已透過 Cloudflare Worker 呼叫 workflow_dispatch 準點產出，此備援排程會自動略過不重複執行
+    - cron: '35 21 * * 5'
+  workflow_dispatch:
+    inputs:
+      week_end_date:
+        description: '指定檢討週結束日 (YYYY-MM-DD，留空為台北最近週五)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Dry-run（僅產出不發 Telegram）'
+        type: boolean
+        default: false
+      sample_mode:
+        description: 'Sample 驗證模式（離線合成 5 日樣本）'
+        type: boolean
+        default: false
+      mode:
+        description: '校準模式 (propose 或 shadow)'
+        type: choice
+        options:
+          - propose
+          - shadow
+        default: propose
+
+permissions:
+  contents: write
+
+jobs:
+  run-weekly-review:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Taipei
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check if this week's review already delivered (schedule dedup guard)
+        id: dedup
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WEEK_END_INPUT: ${{ github.event.inputs.week_end_date }}
+          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+        run: |
+          WEEK_ID=$(python3 -c "import sys; from src.quant.weekly_optimizer import resolve_week_window; print(resolve_week_window(sys.argv[1] or None)[0])" "$WEEK_END_INPUT")
+          echo "week_id=${WEEK_ID}" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "schedule" ] && [ "$DRY_RUN_INPUT" != "true" ] && [ -f "reports/weekly/${WEEK_ID}/weekly_review_${WEEK_ID}.json" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "本週 (${WEEK_ID}) 策略檢討已由準點排程產出並歸檔，略過 GitHub 備援 schedule。"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install minimal Python dependencies
+        if: steps.dedup.outputs.skip != 'true'
+        run: pip install --no-cache-dir requests
+
+      - name: Run Weekly Strategy Review pipeline
+        if: steps.dedup.outputs.skip != 'true'
+        env:
+          WEEK_END_INPUT: ${{ github.event.inputs.week_end_date }}
+          MODE_INPUT: ${{ github.event.inputs.mode }}
+          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+          SAMPLE_MODE_INPUT: ${{ github.event.inputs.sample_mode }}
+        run: |
+          ARGS=()
+          if [ -n "$WEEK_END_INPUT" ]; then
+            ARGS+=(--week-end "$WEEK_END_INPUT")
+          fi
+          if [ -n "$MODE_INPUT" ]; then
+            ARGS+=(--mode "$MODE_INPUT")
+          fi
+          if [ "$DRY_RUN_INPUT" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "$SAMPLE_MODE_INPUT" = "true" ]; then
+            ARGS+=(--sample)
+          fi
+          python -m src.weekly_main "${ARGS[@]}"
+
+      - name: Upload weekly review artifact
+        if: steps.dedup.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: twse-weekly-review-${{ steps.dedup.outputs.week_id }}-${{ github.run_id }}
+          path: reports/weekly/
+          retention-days: 30
+
+      - name: Commit & archive weekly review to repository
+        if: steps.dedup.outputs.skip != 'true' && github.event.inputs.dry_run != 'true' && github.event.inputs.sample_mode != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/weekly/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(weekly): archive strategy review ${{ steps.dedup.outputs.week_id }}"
+            git push
+          fi
