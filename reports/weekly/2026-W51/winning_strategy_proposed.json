@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "strategy_version": "winning_strategy_v1",
+  "frozen_at": "2026-11-29T11:26:27Z",
+  "universe_guardrails": {
+    "max_price": 300.0,
+    "adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "common_stock_only": true,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_notice": false,
+    "exclude_etf_and_tdr": true,
+    "daytrade_require_not_suspended": true,
+    "skip_limit_up_open": true
+  },
+  "swing_strategy": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "name": "Swing Sector-RS + Flow Rotation 20d (Top-5)",
+    "mode": "swing",
+    "deploy_recommendation": "deploy_with_caution",
+    "normalization": "cross_sectional_rank_gaussian",
+    "factors": {
+      "industry_rs_20d": 0.3,
+      "inst_flow_5d_adv20": 0.25,
+      "risk_adj_rs_20d": 0.25,
+      "low_vol_20d": 0.2
+    },
+    "anti_chase_filters": {
+      "max_ret_1d": 0.06,
+      "max_ret_5d": 0.15,
+      "exclude_prior_limit_up_lock": true,
+      "min_score_threshold": null
+    },
+    "guardrails": {
+      "max_price": 300.0,
+      "min_adv20_twd": 30000000.0,
+      "common_stock_only": true,
+      "exclude_financials": true,
+      "exclude_punish": true,
+      "exclude_daytrade_suspended": false
+    },
+    "top_k": 5,
+    "holding_days": 20,
+    "regime_gate": {
+      "enabled": false,
+      "gate_column": null,
+      "mode": "none"
+    }
+  },
+  "daytrade_strategy": {
+    "strategy_id": "dt_selective_regime_k3",
+    "name": "Daytrade Selective High-Conviction Regime-Gated (Top-3)",
+    "mode": "daytrade",
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "normalization": "cross_sectional_rank_gaussian",
+    "factors": {
+      "anti_chase_5d": 0.3,
+      "inst_net_val_adv20": 0.25,
+      "ft_consensus_strength": 0.25,
+      "vol_surge_20d": 0.2
+    },
+    "anti_chase_filters": {
+      "max_ret_1d": 0.05,
+      "max_ret_5d": null,
+      "exclude_prior_limit_up_lock": true,
+      "min_score_threshold": 0.85
+    },
+    "guardrails": {
+      "max_price": 300.0,
+      "min_adv20_twd": 100000000.0,
+      "common_stock_only": true,
+      "exclude_financials": true,
+      "exclude_punish": true,
+      "exclude_daytrade_suspended": true
+    },
+    "top_k": 3,
+    "holding_days": 1,
+    "regime_gate": {
+      "enabled": true,
+      "gate_column": "regime_risk_on",
+      "mode": "binary_signal_suppression"
+    }
+  },
+  "calibration_meta": {
+    "source_week": "2026-W51",
+    "approved": false,
+    "mode": "propose",
+    "status": "unchanged_insufficient_data",
+    "reason": "本週非陳舊交易日僅 0 日（低於門檻 3 日；陳舊標記日期：2026-12-14, 2026-12-15, 2026-12-16, 2026-12-18），為避免以單日代理或回退資料過度擬合，維持原有權重不變。",
+    "deltas": {
+      "swing_strategy": {
+        "industry_rs_20d": 0.0,
+        "inst_flow_5d_adv20": 0.0,
+        "risk_adj_rs_20d": 0.0,
+        "low_vol_20d": 0.0
+      },
+      "daytrade_strategy": {
+        "anti_chase_5d": 0.0,
+        "inst_net_val_adv20": 0.0,
+        "ft_consensus_strength": 0.0,
+        "vol_surge_20d": 0.0
+      }
+    },
+    "sample_stats": {
+      "trading_days_found": 4,
+      "non_stale_days": 0,
+      "stale_days": 4,
+      "verifiable_picks": 23,
+      "min_days_required": 3,
+      "min_verifiable_required": 15,
+      "max_delta": 0.05
+    }
+  }
+}

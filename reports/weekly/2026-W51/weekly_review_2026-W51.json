@@ -1,0 +1,260 @@
+{
+  "schema_version": "1.0",
+  "week_id": "2026-W51",
+  "week_start": "2026-12-14",
+  "week_end": "2026-12-18",
+  "dates": [
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+    "2026-12-17",
+    "2026-12-18"
+  ],
+  "coverage": {
+    "expected_days": 5,
+    "trading_days_found": 4,
+    "non_stale_days": 0,
+    "missing_dates": [
+      "2026-12-17"
+    ],
+    "stale_dates": [
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-18"
+    ],
+    "mi_index_fresh_dates": [
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-18"
+    ],
+    "stale_source_breakdown": {
+      "2026-12-14": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ],
+      "2026-12-15": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ],
+      "2026-12-16": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ],
+      "2026-12-18": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    "coverage_ratio": 0.8,
+    "is_holiday_week": false,
+    "corrupted_files": []
+  },
+  "taiex_weekly": {
+    "daily_returns": {
+      "2026-12-14": 0.005807,
+      "2026-12-15": -0.025011,
+      "2026-12-16": 0.021175,
+      "2026-12-18": 0.004446
+    },
+    "compounded_return": 0.005868,
+    "days_with_taiex": 4
+  },
+  "overall": {
+    "total_picks": 23,
+    "verifiable_count": 23,
+    "missing_count": 0,
+    "hit_rate": 0.4348,
+    "hit_rate_open_to_close": 0.4348,
+    "hit_rate_close_to_close": 0.5217,
+    "avg_realized_return": 0.00081,
+    "avg_open_to_close_ret": 0.00081,
+    "avg_close_to_close_ret": 0.003695,
+    "avg_net_ret_est": -0.004793,
+    "excess_vs_taiex": 0.00172,
+    "verdict_counts": {
+      "觸發未守": 7,
+      "觸及": 3,
+      "失效": 4,
+      "收盤站穩": 9
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "swing": {
+    "total_picks": 20,
+    "verifiable_count": 20,
+    "missing_count": 0,
+    "hit_rate": 0.4,
+    "hit_rate_open_to_close": 0.4,
+    "hit_rate_close_to_close": 0.45,
+    "avg_realized_return": -0.001421,
+    "avg_open_to_close_ret": -0.001421,
+    "avg_close_to_close_ret": 0.001101,
+    "avg_net_ret_est": -0.007219,
+    "excess_vs_taiex": -0.000504,
+    "verdict_counts": {
+      "觸發未守": 6,
+      "觸及": 3,
+      "失效": 4,
+      "收盤站穩": 7
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "daytrade": {
+    "total_picks": 3,
+    "verifiable_count": 3,
+    "missing_count": 0,
+    "hit_rate": 0.6667,
+    "hit_rate_open_to_close": 0.6667,
+    "hit_rate_close_to_close": 1.0,
+    "avg_realized_return": 0.015682,
+    "avg_open_to_close_ret": 0.015682,
+    "avg_close_to_close_ret": 0.020988,
+    "avg_net_ret_est": 0.011384,
+    "excess_vs_taiex": 0.016542,
+    "verdict_counts": {
+      "收盤站穩": 2,
+      "觸發未守": 1
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "compliance": {
+    "price_cap_violations": 0,
+    "punish_violations": 0,
+    "swing_daytrade_overlaps": 0,
+    "all_compliant": true
+  },
+  "forward_returns": {
+    "fwd_3d_ret": {
+      "count": 3,
+      "avg": 0.050762,
+      "hit_rate": 1.0
+    },
+    "fwd_5d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    },
+    "fwd_20d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    }
+  },
+  "factor_attribution": {
+    "swing": {
+      "industry_rs_20d": {
+        "sample_count": 6,
+        "ic_pearson": -0.225499,
+        "mean_return": -0.005235,
+        "pos_minus_neg_spread": null
+      },
+      "inst_flow_5d_adv20": {
+        "sample_count": 6,
+        "ic_pearson": 0.355286,
+        "mean_return": -0.005235,
+        "pos_minus_neg_spread": null
+      },
+      "low_vol_20d": {
+        "sample_count": 6,
+        "ic_pearson": 0.210035,
+        "mean_return": -0.005235,
+        "pos_minus_neg_spread": null
+      },
+      "risk_adj_rs_20d": {
+        "sample_count": 6,
+        "ic_pearson": 0.102796,
+        "mean_return": -0.005235,
+        "pos_minus_neg_spread": null
+      }
+    },
+    "daytrade": {
+      "anti_chase_5d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.004211,
+        "pos_minus_neg_spread": null
+      },
+      "ft_consensus_strength": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.004211,
+        "pos_minus_neg_spread": null
+      },
+      "inst_net_val_adv20": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.004211,
+        "pos_minus_neg_spread": null
+      },
+      "vol_surge_20d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.004211,
+        "pos_minus_neg_spread": null
+      }
+    }
+  },
+  "daily_breakdown": [
+    {
+      "date": "2026-12-14",
+      "status": "stale",
+      "is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 5,
+      "taiex_ret": 0.005807,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "status": "stale",
+      "is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 5,
+      "taiex_ret": -0.025011,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "status": "stale",
+      "is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 5,
+      "taiex_ret": 0.021175,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "status": "missing",
+      "is_stale_date": null,
+      "mi_index_stale": null,
+      "audited_count": 0,
+      "taiex_ret": null
+    },
+    {
+      "date": "2026-12-18",
+      "status": "stale",
+      "is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 8,
+      "taiex_ret": 0.004446,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    }
+  ]
+}
