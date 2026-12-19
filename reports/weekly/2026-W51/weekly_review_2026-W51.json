@@ -13,11 +13,12 @@
   "coverage": {
     "expected_days": 5,
     "trading_days_found": 4,
-    "non_stale_days": 0,
+    "non_stale_days": 4,
     "missing_dates": [
       "2026-12-17"
     ],
-    "stale_dates": [
+    "stale_dates": [],
+    "partial_stale_dates": [
       "2026-12-14",
       "2026-12-15",
       "2026-12-16",
@@ -202,8 +203,9 @@
   "daily_breakdown": [
     {
       "date": "2026-12-14",
-      "status": "stale",
-      "is_stale_date": true,
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
       "mi_index_stale": false,
       "audited_count": 5,
       "taiex_ret": 0.005807,
@@ -214,8 +216,9 @@
     },
     {
       "date": "2026-12-15",
-      "status": "stale",
-      "is_stale_date": true,
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
       "mi_index_stale": false,
       "audited_count": 5,
       "taiex_ret": -0.025011,
@@ -226,8 +229,9 @@
     },
     {
       "date": "2026-12-16",
-      "status": "stale",
-      "is_stale_date": true,
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
       "mi_index_stale": false,
       "audited_count": 5,
       "taiex_ret": 0.021175,
@@ -246,8 +250,9 @@
     },
     {
       "date": "2026-12-18",
-      "status": "stale",
-      "is_stale_date": true,
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
       "mi_index_stale": false,
       "audited_count": 8,
       "taiex_ret": 0.004446,

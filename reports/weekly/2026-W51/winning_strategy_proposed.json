@@ -21,10 +21,10 @@
     "deploy_recommendation": "deploy_with_caution",
     "normalization": "cross_sectional_rank_gaussian",
     "factors": {
-      "industry_rs_20d": 0.3,
-      "inst_flow_5d_adv20": 0.25,
-      "risk_adj_rs_20d": 0.25,
-      "low_vol_20d": 0.2
+      "industry_rs_20d": 0.286554,
+      "inst_flow_5d_adv20": 0.259785,
+      "risk_adj_rs_20d": 0.249686,
+      "low_vol_20d": 0.203975
     },
     "anti_chase_filters": {
       "max_ret_1d": 0.06,
@@ -88,14 +88,14 @@
     "source_week": "2026-W51",
     "approved": false,
     "mode": "propose",
-    "status": "unchanged_insufficient_data",
-    "reason": "本週非陳舊交易日僅 0 日（低於門檻 3 日；陳舊標記日期：2026-12-14, 2026-12-15, 2026-12-16, 2026-12-18），為避免以單日代理或回退資料過度擬合，維持原有權重不變。",
+    "status": "updated",
+    "reason": "已依據 2026-W51 因子歸因（非陳舊 4 日、可驗證 23 檔）提出有界權重調整（單因子上限 ±0.05），更新區塊：swing_strategy；本提案為未核准之候選版本（approved=false），須經人工審核後始得推廣。",
     "deltas": {
       "swing_strategy": {
-        "industry_rs_20d": 0.0,
-        "inst_flow_5d_adv20": 0.0,
-        "risk_adj_rs_20d": 0.0,
-        "low_vol_20d": 0.0
+        "industry_rs_20d": -0.013446,
+        "inst_flow_5d_adv20": 0.009785,
+        "risk_adj_rs_20d": -0.000314,
+        "low_vol_20d": 0.003975
       },
       "daytrade_strategy": {
         "anti_chase_5d": 0.0,
@@ -106,8 +106,8 @@
     },
     "sample_stats": {
       "trading_days_found": 4,
-      "non_stale_days": 0,
-      "stale_days": 4,
+      "non_stale_days": 4,
+      "stale_days": 0,
       "verifiable_picks": 23,
       "min_days_required": 3,
       "min_verifiable_required": 15,

@@ -3,15 +3,15 @@
   "week_id": "2026-W51",
   "week_start": "2026-12-14",
   "week_end": "2026-12-18",
-  "generated_at_taipei": "2026-12-20 00:34:18 CST",
+  "generated_at_taipei": "2026-12-20 00:39:50 CST",
   "mode": "propose",
   "sample_mode": false,
   "review_json": "2026-W51/weekly_review_2026-W51.json",
   "review_markdown": "2026-W51/weekly_review_2026-W51.md",
   "proposed_strategy": "2026-W51/winning_strategy_proposed.json",
-  "calibration_status": "unchanged_insufficient_data",
+  "calibration_status": "updated",
   "approved": false,
   "trading_days_found": 4,
-  "non_stale_days": 0,
+  "non_stale_days": 4,
   "verifiable_picks": 23
 }
