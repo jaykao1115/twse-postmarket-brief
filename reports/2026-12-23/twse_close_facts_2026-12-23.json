@@ -1,0 +1,872 @@
+{
+  "target_date": "2026-12-23",
+  "collected_at_taipei": "2026-12-23 18:27:49 Asia/Taipei",
+  "is_stale_date": true,
+  "stale_sources": [
+    "twse_mi_margn",
+    "twse_twtb4u"
+  ],
+  "twse_fmtqik": {
+    "status": "已收盤",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-23",
+    "is_stale_date": false,
+    "source": "TWSE FMTQIK",
+    "source_url": "https://www.twse.com.tw/zh/trading/historical/fmtqik.html",
+    "latest": {
+      "date": "2026-12-23",
+      "trade_volume_shares": 11690813461.0,
+      "trade_value_billion_twd": 7329.87,
+      "transactions": 4641224.0,
+      "taiex_close": 37271.13,
+      "taiex_change": -1396.36
+    },
+    "prev_day_value_billion_twd": 7313.93,
+    "avg_5d_value_billion_twd": 8410.32,
+    "avg_20d_value_billion_twd": 8066.33
+  },
+  "twse_mi_index": {
+    "status": "已收盤",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-23",
+    "date": "20261223",
+    "is_stale_date": false,
+    "source": "TWSE MI_INDEX",
+    "market_breadth_common_stocks": {
+      "up": 187,
+      "down": 830,
+      "flat": 56,
+      "limit_up": 13,
+      "limit_down": 26
+    },
+    "top_strong_sectors_5": [
+      {
+        "name": "生技醫療類指數",
+        "close": 95.84,
+        "points": 4.0,
+        "change_pct": 4.36
+      },
+      {
+        "name": "資訊服務類指數",
+        "close": 300.54,
+        "points": 7.98,
+        "change_pct": 2.73
+      },
+      {
+        "name": "化學生技醫療類指數",
+        "close": 155.99,
+        "points": 3.91,
+        "change_pct": 2.57
+      },
+      {
+        "name": "臺灣生技指數",
+        "close": 4115.57,
+        "points": 93.66,
+        "change_pct": 2.33
+      },
+      {
+        "name": "數位雲端類指數",
+        "close": 43.05,
+        "points": 0.81,
+        "change_pct": 1.92
+      }
+    ],
+    "top_weak_sectors_5": [
+      {
+        "name": "電子零組件類指數",
+        "close": 531.88,
+        "points": -39.76,
+        "change_pct": -6.96
+      },
+      {
+        "name": "特選臺灣動能領航50指數",
+        "close": 3428.88,
+        "points": -254.51,
+        "change_pct": -6.91
+      },
+      {
+        "name": "臺灣智慧移動與電動車指數",
+        "close": 11683.31,
+        "points": -791.83,
+        "change_pct": -6.35
+      },
+      {
+        "name": "上櫃ESG 30指數",
+        "close": 9574.35,
+        "points": -621.96,
+        "change_pct": -6.1
+      },
+      {
+        "name": "特選臺灣IC設計動能指數",
+        "close": 10121.66,
+        "points": -637.28,
+        "change_pct": -5.92
+      }
+    ],
+    "semiconductor_sector": [
+      {
+        "name": "臺灣半導體收益指數",
+        "close": 12725.02,
+        "points": -454.44,
+        "change_pct": -3.45
+      },
+      {
+        "name": "半導體類指數",
+        "close": 1278.45,
+        "points": -55.31,
+        "change_pct": -4.15
+      },
+      {
+        "name": "臺灣全市場半導體精選30指數",
+        "close": 12479.6,
+        "points": -610.94,
+        "change_pct": -4.67
+      },
+      {
+        "name": "臺灣全市場半導體指數",
+        "close": 15497.51,
+        "points": -832.24,
+        "change_pct": -5.1
+      }
+    ],
+    "tsmc_2330": {
+      "code": "2330",
+      "name": "台積電",
+      "date": "2026-12-23",
+      "open": 2125.0,
+      "high": 2135.0,
+      "low": 2060.0,
+      "close": 2065.0,
+      "prev_close": 2145.0,
+      "change": -80.0,
+      "change_pct": -3.73,
+      "is_ex_div": false,
+      "volume_shares": 26016548.0,
+      "volume_lots": 26016.5,
+      "turnover_twd": 54299620135.0,
+      "last_bid_price": 2065.0,
+      "last_ask_price": 2070.0,
+      "is_limit_up_lock": false,
+      "is_limit_down_lock": false
+    },
+    "watchlist_official_ohlc": {
+      "2201": {
+        "code": "2201",
+        "name": "裕隆",
+        "date": "2026-12-23",
+        "open": 24.3,
+        "high": 24.3,
+        "low": 23.65,
+        "close": 23.8,
+        "prev_close": 24.3,
+        "change": -0.5,
+        "change_pct": -2.06,
+        "is_ex_div": false,
+        "volume_shares": 1033008.0,
+        "volume_lots": 1033.0,
+        "turnover_twd": 24743467.0,
+        "last_bid_price": 23.8,
+        "last_ask_price": 23.85,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      },
+      "2504": {
+        "code": "2504",
+        "name": "國產",
+        "date": "2026-12-23",
+        "open": 32.8,
+        "high": 33.0,
+        "low": 32.6,
+        "close": 33.0,
+        "prev_close": 32.8,
+        "change": 0.2,
+        "change_pct": 0.61,
+        "is_ex_div": false,
+        "volume_shares": 1256701.0,
+        "volume_lots": 1256.7,
+        "turnover_twd": 41335231.0,
+        "last_bid_price": 32.9,
+        "last_ask_price": 33.0,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      },
+      "6166": {
+        "code": "6166",
+        "name": "凌華",
+        "date": "2026-12-23",
+        "open": 135.0,
+        "high": 135.5,
+        "low": 126.5,
+        "close": 130.5,
+        "prev_close": 135.0,
+        "change": -4.5,
+        "change_pct": -3.33,
+        "is_ex_div": false,
+        "volume_shares": 5555348.0,
+        "volume_lots": 5555.3,
+        "turnover_twd": 726708506.0,
+        "last_bid_price": 130.0,
+        "last_ask_price": 130.5,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      },
+      "6467": {
+        "code": "6467",
+        "name": "泰合",
+        "date": "2026-12-23",
+        "open": 211.0,
+        "high": 228.0,
+        "low": 211.0,
+        "close": 225.0,
+        "prev_close": 210.0,
+        "change": 15.0,
+        "change_pct": 7.14,
+        "is_ex_div": false,
+        "volume_shares": 569813.0,
+        "volume_lots": 569.8,
+        "turnover_twd": 126314965.0,
+        "last_bid_price": 225.0,
+        "last_ask_price": 225.5,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      },
+      "6605": {
+        "code": "6605",
+        "name": "帝寶",
+        "date": "2026-12-23",
+        "open": 135.5,
+        "high": 136.5,
+        "low": 133.0,
+        "close": 134.5,
+        "prev_close": 135.5,
+        "change": -1.0,
+        "change_pct": -0.74,
+        "is_ex_div": false,
+        "volume_shares": 223784.0,
+        "volume_lots": 223.8,
+        "turnover_twd": 30106145.0,
+        "last_bid_price": 134.0,
+        "last_ask_price": 135.0,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      },
+      "9938": {
+        "code": "9938",
+        "name": "百和",
+        "date": "2026-12-23",
+        "open": 31.5,
+        "high": 31.6,
+        "low": 30.65,
+        "close": 30.65,
+        "prev_close": 31.4,
+        "change": -0.75,
+        "change_pct": -2.39,
+        "is_ex_div": false,
+        "volume_shares": 683001.0,
+        "volume_lots": 683.0,
+        "turnover_twd": 21204000.0,
+        "last_bid_price": 30.65,
+        "last_ask_price": 30.7,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      },
+      "9939": {
+        "code": "9939",
+        "name": "宏全",
+        "date": "2026-12-23",
+        "open": 136.0,
+        "high": 137.5,
+        "low": 135.0,
+        "close": 136.5,
+        "prev_close": 136.0,
+        "change": 0.5,
+        "change_pct": 0.37,
+        "is_ex_div": false,
+        "volume_shares": 1342030.0,
+        "volume_lots": 1342.0,
+        "turnover_twd": 182911180.0,
+        "last_bid_price": 136.0,
+        "last_ask_price": 136.5,
+        "is_limit_up_lock": false,
+        "is_limit_down_lock": false
+      }
+    }
+  },
+  "twse_institutional_bfi82u": {
+    "status": "已收盤",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-23",
+    "date": "20261223",
+    "is_stale_date": false,
+    "source": "TWSE BFI82U",
+    "source_url": "https://www.twse.com.tw/zh/trading/foreign/bfi82u.html",
+    "summary": [
+      {
+        "institution": "自營商(自行買賣)",
+        "buy_billion_twd": 46.97,
+        "sell_billion_twd": 82.91,
+        "net_billion_twd": -35.93
+      },
+      {
+        "institution": "自營商(避險)",
+        "buy_billion_twd": 17.85,
+        "sell_billion_twd": 40.66,
+        "net_billion_twd": -22.81
+      },
+      {
+        "institution": "投信",
+        "buy_billion_twd": 490.62,
+        "sell_billion_twd": 567.81,
+        "net_billion_twd": -77.19
+      },
+      {
+        "institution": "外資及陸資(不含外資自營商)",
+        "buy_billion_twd": 2643.55,
+        "sell_billion_twd": 2539.66,
+        "net_billion_twd": 103.9
+      },
+      {
+        "institution": "外資自營商",
+        "buy_billion_twd": 0.0,
+        "sell_billion_twd": 0.0,
+        "net_billion_twd": 0.0
+      },
+      {
+        "institution": "合計",
+        "buy_billion_twd": 3199.0,
+        "sell_billion_twd": 3231.04,
+        "net_billion_twd": -32.04
+      }
+    ]
+  },
+  "twse_t86": {
+    "status": "已收盤",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-23",
+    "is_stale_date": false,
+    "source": "TWSE T86",
+    "stock_count": 1338,
+    "watchlist": {
+      "9939": {
+        "code": "9939",
+        "name": "宏全",
+        "foreign_net_shares": 375561.0,
+        "trust_net_shares": 165000.0,
+        "dealer_net_shares": -3033.0,
+        "inst_total_net_shares": 537528.0
+      },
+      "9938": {
+        "code": "9938",
+        "name": "百和",
+        "foreign_net_shares": -26711.0,
+        "trust_net_shares": 1000.0,
+        "dealer_net_shares": 0.0,
+        "inst_total_net_shares": -25711.0
+      },
+      "6166": {
+        "code": "6166",
+        "name": "凌華",
+        "foreign_net_shares": -143235.0,
+        "trust_net_shares": 0.0,
+        "dealer_net_shares": 52393.0,
+        "inst_total_net_shares": -90842.0
+      },
+      "2201": {
+        "code": "2201",
+        "name": "裕隆",
+        "foreign_net_shares": 167804.0,
+        "trust_net_shares": 0.0,
+        "dealer_net_shares": -6841.0,
+        "inst_total_net_shares": 160963.0
+      },
+      "6605": {
+        "code": "6605",
+        "name": "帝寶",
+        "foreign_net_shares": 11455.0,
+        "trust_net_shares": 0.0,
+        "dealer_net_shares": -2000.0,
+        "inst_total_net_shares": 9455.0
+      },
+      "6467": {
+        "code": "6467",
+        "name": "泰合",
+        "foreign_net_shares": -4442.0,
+        "trust_net_shares": 0.0,
+        "dealer_net_shares": 0.0,
+        "inst_total_net_shares": -4442.0
+      },
+      "2504": {
+        "code": "2504",
+        "name": "國產",
+        "foreign_net_shares": 813636.0,
+        "trust_net_shares": 0.0,
+        "dealer_net_shares": -47008.0,
+        "inst_total_net_shares": 766628.0
+      }
+    },
+    "top_inst_buy_10": [
+      {
+        "code": "5388",
+        "name": "中磊",
+        "foreign_net_shares": 22086906.0,
+        "trust_net_shares": 963000.0,
+        "dealer_net_shares": 314616.0,
+        "inst_total_net_shares": 23364522.0
+      },
+      {
+        "code": "3706",
+        "name": "神達",
+        "foreign_net_shares": -4963405.0,
+        "trust_net_shares": 14310000.0,
+        "dealer_net_shares": -766396.0,
+        "inst_total_net_shares": 8580199.0
+      },
+      {
+        "code": "2382",
+        "name": "廣達",
+        "foreign_net_shares": -7004012.0,
+        "trust_net_shares": 15449531.0,
+        "dealer_net_shares": -505680.0,
+        "inst_total_net_shares": 7939839.0
+      },
+      {
+        "code": "3702",
+        "name": "大聯大",
+        "foreign_net_shares": -14400094.0,
+        "trust_net_shares": 20624000.0,
+        "dealer_net_shares": -362516.0,
+        "inst_total_net_shares": 5861390.0
+      },
+      {
+        "code": "3596",
+        "name": "智易",
+        "foreign_net_shares": 2039735.0,
+        "trust_net_shares": 3073000.0,
+        "dealer_net_shares": 117679.0,
+        "inst_total_net_shares": 5230414.0
+      },
+      {
+        "code": "3037",
+        "name": "欣興",
+        "foreign_net_shares": 5907547.0,
+        "trust_net_shares": -1651363.0,
+        "dealer_net_shares": 179957.0,
+        "inst_total_net_shares": 4436141.0
+      },
+      {
+        "code": "2324",
+        "name": "仁寶",
+        "foreign_net_shares": 5617369.0,
+        "trust_net_shares": -2278000.0,
+        "dealer_net_shares": 891004.0,
+        "inst_total_net_shares": 4230373.0
+      },
+      {
+        "code": "3036",
+        "name": "文曄",
+        "foreign_net_shares": -6381662.0,
+        "trust_net_shares": 10864000.0,
+        "dealer_net_shares": -424653.0,
+        "inst_total_net_shares": 4057685.0
+      },
+      {
+        "code": "1303",
+        "name": "南亞",
+        "foreign_net_shares": 27223038.0,
+        "trust_net_shares": -24152794.0,
+        "dealer_net_shares": 815277.0,
+        "inst_total_net_shares": 3885521.0
+      },
+      {
+        "code": "2451",
+        "name": "創見",
+        "foreign_net_shares": -1311872.0,
+        "trust_net_shares": 5120000.0,
+        "dealer_net_shares": 51964.0,
+        "inst_total_net_shares": 3860092.0
+      }
+    ],
+    "top_inst_sell_10": [
+      {
+        "code": "2891",
+        "name": "中信金",
+        "foreign_net_shares": 110097486.0,
+        "trust_net_shares": -133146457.0,
+        "dealer_net_shares": 1397525.0,
+        "inst_total_net_shares": -21651446.0
+      },
+      {
+        "code": "2886",
+        "name": "兆豐金",
+        "foreign_net_shares": 95045841.0,
+        "trust_net_shares": -104637788.0,
+        "dealer_net_shares": 593918.0,
+        "inst_total_net_shares": -8998029.0
+      },
+      {
+        "code": "2890",
+        "name": "永豐金",
+        "foreign_net_shares": 28154574.0,
+        "trust_net_shares": -38012613.0,
+        "dealer_net_shares": 1198093.0,
+        "inst_total_net_shares": -8659946.0
+      },
+      {
+        "code": "2884",
+        "name": "玉山金",
+        "foreign_net_shares": 4990897.0,
+        "trust_net_shares": -12901571.0,
+        "dealer_net_shares": 730799.0,
+        "inst_total_net_shares": -7179875.0
+      },
+      {
+        "code": "3704",
+        "name": "合勤控",
+        "foreign_net_shares": -6695385.0,
+        "trust_net_shares": 0.0,
+        "dealer_net_shares": -89007.0,
+        "inst_total_net_shares": -6784392.0
+      },
+      {
+        "code": "1802",
+        "name": "台玻",
+        "foreign_net_shares": -3008621.0,
+        "trust_net_shares": -211000.0,
+        "dealer_net_shares": -3253839.0,
+        "inst_total_net_shares": -6473460.0
+      },
+      {
+        "code": "3481",
+        "name": "群創",
+        "foreign_net_shares": -3727354.0,
+        "trust_net_shares": -5000.0,
+        "dealer_net_shares": -2415547.0,
+        "inst_total_net_shares": -6147901.0
+      },
+      {
+        "code": "2845",
+        "name": "遠東銀",
+        "foreign_net_shares": 4682478.0,
+        "trust_net_shares": -10722000.0,
+        "dealer_net_shares": -65000.0,
+        "inst_total_net_shares": -6104522.0
+      },
+      {
+        "code": "2801",
+        "name": "彰銀",
+        "foreign_net_shares": -5582920.0,
+        "trust_net_shares": -26500.0,
+        "dealer_net_shares": -285443.0,
+        "inst_total_net_shares": -5894863.0
+      },
+      {
+        "code": "2610",
+        "name": "華航",
+        "foreign_net_shares": -8127315.0,
+        "trust_net_shares": 2953501.0,
+        "dealer_net_shares": -386599.0,
+        "inst_total_net_shares": -5560413.0
+      }
+    ]
+  },
+  "twse_mi_margn": {
+    "status": "非當日資料(已回退)",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-22",
+    "is_stale_date": true,
+    "source": "TWSE MI_MARGN",
+    "stock_count": 1321,
+    "watchlist": {
+      "9939": {
+        "code": "9939",
+        "name": "宏全",
+        "margin_buy": 173.0,
+        "margin_sell": 80.0,
+        "margin_balance": 1401.0,
+        "margin_change": 93.0,
+        "short_balance": 23.0,
+        "short_change": 0.0,
+        "note": ""
+      },
+      "9938": {
+        "code": "9938",
+        "name": "百和",
+        "margin_buy": 2.0,
+        "margin_sell": 10.0,
+        "margin_balance": 2410.0,
+        "margin_change": -8.0,
+        "short_balance": 53.0,
+        "short_change": 50.0,
+        "note": ""
+      },
+      "6166": {
+        "code": "6166",
+        "name": "凌華",
+        "margin_buy": 935.0,
+        "margin_sell": 1776.0,
+        "margin_balance": 5049.0,
+        "margin_change": -841.0,
+        "short_balance": 38.0,
+        "short_change": -192.0,
+        "note": ""
+      },
+      "2201": {
+        "code": "2201",
+        "name": "裕隆",
+        "margin_buy": 15.0,
+        "margin_sell": 133.0,
+        "margin_balance": 12187.0,
+        "margin_change": -118.0,
+        "short_balance": 86.0,
+        "short_change": 2.0,
+        "note": ""
+      },
+      "6605": {
+        "code": "6605",
+        "name": "帝寶",
+        "margin_buy": 10.0,
+        "margin_sell": 44.0,
+        "margin_balance": 1770.0,
+        "margin_change": -34.0,
+        "short_balance": 0.0,
+        "short_change": 0.0,
+        "note": ""
+      },
+      "2504": {
+        "code": "2504",
+        "name": "國產",
+        "margin_buy": 4.0,
+        "margin_sell": 25.0,
+        "margin_balance": 3569.0,
+        "margin_change": -41.0,
+        "short_balance": 0.0,
+        "short_change": 0.0,
+        "note": ""
+      }
+    }
+  },
+  "twse_bwibbu": {
+    "status": "已收盤",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-23",
+    "is_stale_date": false,
+    "source": "TWSE BWIBBU_d",
+    "stock_count": 1091,
+    "watchlist": {
+      "9939": {
+        "code": "9939",
+        "name": "宏全",
+        "dividend_yield": 4.54,
+        "pe_ratio": 12.04,
+        "pb_ratio": 1.9
+      },
+      "9938": {
+        "code": "9938",
+        "name": "百和",
+        "dividend_yield": 9.79,
+        "pe_ratio": 11.31,
+        "pb_ratio": 0.69
+      },
+      "6166": {
+        "code": "6166",
+        "name": "凌華",
+        "dividend_yield": 0.92,
+        "pe_ratio": 23.1,
+        "pb_ratio": 3.73
+      },
+      "2201": {
+        "code": "2201",
+        "name": "裕隆",
+        "dividend_yield": 2.35,
+        "pe_ratio": 27.36,
+        "pb_ratio": 0.39
+      },
+      "6605": {
+        "code": "6605",
+        "name": "帝寶",
+        "dividend_yield": 4.83,
+        "pe_ratio": 7.94,
+        "pb_ratio": 1.07
+      },
+      "6467": {
+        "code": "6467",
+        "name": "泰合",
+        "dividend_yield": 0.0,
+        "pe_ratio": null,
+        "pb_ratio": 39.89
+      },
+      "2504": {
+        "code": "2504",
+        "name": "國產",
+        "dividend_yield": 7.88,
+        "pe_ratio": 10.68,
+        "pb_ratio": 1.45
+      }
+    }
+  },
+  "twse_twtb4u": {
+    "status": "非當日資料(已回退)",
+    "requested_date": "2026-12-23",
+    "data_date": "2026-12-22",
+    "is_stale_date": true,
+    "source": "TWSE TWTB4U",
+    "stock_count": 1257,
+    "watchlist": {
+      "9939": {
+        "code": "9939",
+        "name": "宏全",
+        "daytrade_suspended": false,
+        "daytrade_volume_shares": 496000.0,
+        "daytrade_buy_twd": 67712500.0,
+        "daytrade_sell_twd": 67946500.0
+      },
+      "9938": {
+        "code": "9938",
+        "name": "百和",
+        "daytrade_suspended": false,
+        "daytrade_volume_shares": 80000.0,
+        "daytrade_buy_twd": 2522850.0,
+        "daytrade_sell_twd": 2523200.0
+      },
+      "6166": {
+        "code": "6166",
+        "name": "凌華",
+        "daytrade_suspended": false,
+        "daytrade_volume_shares": 5332000.0,
+        "daytrade_buy_twd": 726925000.0,
+        "daytrade_sell_twd": 728035000.0
+      },
+      "2201": {
+        "code": "2201",
+        "name": "裕隆",
+        "daytrade_suspended": false,
+        "daytrade_volume_shares": 312000.0,
+        "daytrade_buy_twd": 7543200.0,
+        "daytrade_sell_twd": 7589050.0
+      },
+      "6605": {
+        "code": "6605",
+        "name": "帝寶",
+        "daytrade_suspended": false,
+        "daytrade_volume_shares": 38000.0,
+        "daytrade_buy_twd": 5095500.0,
+        "daytrade_sell_twd": 5133500.0
+      },
+      "2504": {
+        "code": "2504",
+        "name": "國產",
+        "daytrade_suspended": false,
+        "daytrade_volume_shares": 257000.0,
+        "daytrade_buy_twd": 8386950.0,
+        "daytrade_sell_twd": 8403250.0
+      }
+    }
+  },
+  "twse_punish_notice": {
+    "status": "已確認",
+    "requested_date": "2026-12-23",
+    "source": "TWSE punish/notice",
+    "punish_codes": [
+      "1795",
+      "6614"
+    ],
+    "notice_codes": [
+      "030493",
+      "033969",
+      "035335",
+      "037044",
+      "040615",
+      "043892",
+      "052219",
+      "053659",
+      "054455",
+      "054474",
+      "056638",
+      "056856",
+      "056857",
+      "057648",
+      "059222",
+      "059421",
+      "059664",
+      "062668",
+      "063469",
+      "071530",
+      "072377",
+      "072448",
+      "072632",
+      "074567",
+      "076137",
+      "079646",
+      "080708",
+      "084627",
+      "086015",
+      "088734",
+      "1795",
+      "1802",
+      "2033",
+      "2049",
+      "2254",
+      "2313",
+      "2345",
+      "2355",
+      "2359",
+      "2374",
+      "2383",
+      "2464",
+      "2465",
+      "2468",
+      "2471",
+      "2485",
+      "2492",
+      "2535",
+      "2939",
+      "3026",
+      "3029",
+      "3035",
+      "3048",
+      "3189",
+      "3450",
+      "3533",
+      "3596",
+      "3661",
+      "3704",
+      "3715",
+      "4540",
+      "4571",
+      "4576",
+      "4916",
+      "4919",
+      "4968",
+      "5269",
+      "5388",
+      "6166",
+      "6183",
+      "6215",
+      "6285",
+      "6416",
+      "6550",
+      "6614",
+      "6672",
+      "6890",
+      "7750",
+      "7765",
+      "7823",
+      "8033",
+      "8996",
+      "9103",
+      "911608",
+      "911868"
+    ],
+    "punish_count": 2,
+    "notice_count": 85
+  },
+  "tpex_close": {
+    "status": "無法確認",
+    "requested_date": "2026-12-23",
+    "data_date": null,
+    "is_stale_date": true,
+    "source": "TPEx OpenAPI",
+    "error": "HTTP Error 525: <none>",
+    "latest": null
+  }
+}
