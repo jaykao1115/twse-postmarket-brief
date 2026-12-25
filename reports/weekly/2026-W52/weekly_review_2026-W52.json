@@ -1,0 +1,276 @@
+{
+  "schema_version": "1.0",
+  "week_id": "2026-W52",
+  "week_start": "2026-12-21",
+  "week_end": "2026-12-25",
+  "dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25"
+  ],
+  "coverage": {
+    "expected_days": 5,
+    "trading_days_found": 4,
+    "non_stale_days": 3,
+    "missing_dates": [
+      "2026-12-22"
+    ],
+    "stale_dates": [
+      "2026-12-25"
+    ],
+    "partial_stale_dates": [
+      "2026-12-21",
+      "2026-12-23",
+      "2026-12-24"
+    ],
+    "mi_index_fresh_dates": [
+      "2026-12-21",
+      "2026-12-23",
+      "2026-12-24"
+    ],
+    "stale_source_breakdown": {
+      "2026-12-21": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ],
+      "2026-12-23": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ],
+      "2026-12-24": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ],
+      "2026-12-25": [
+        "twse_fmtqik",
+        "twse_mi_index",
+        "twse_institutional_bfi82u",
+        "twse_t86",
+        "twse_mi_margn",
+        "twse_bwibbu",
+        "twse_twtb4u"
+      ]
+    },
+    "coverage_ratio": 0.8,
+    "is_holiday_week": false,
+    "corrupted_files": []
+  },
+  "taiex_weekly": {
+    "daily_returns": {
+      "2026-12-21": 0.028184,
+      "2026-12-23": -0.036112,
+      "2026-12-24": 0.02063,
+      "2026-12-25": 0.02063
+    },
+    "compounded_return": 0.032367,
+    "days_with_taiex": 4
+  },
+  "overall": {
+    "total_picks": 33,
+    "verifiable_count": 33,
+    "missing_count": 0,
+    "hit_rate": 0.697,
+    "hit_rate_open_to_close": 0.697,
+    "hit_rate_close_to_close": 0.6667,
+    "avg_realized_return": 0.016217,
+    "avg_open_to_close_ret": 0.016217,
+    "avg_close_to_close_ret": 0.022821,
+    "avg_net_ret_est": 0.010828,
+    "excess_vs_taiex": 0.012625,
+    "verdict_counts": {
+      "收盤站穩": 22,
+      "觸及": 2,
+      "失效": 6,
+      "觸發未守": 3
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "swing": {
+    "total_picks": 20,
+    "verifiable_count": 20,
+    "missing_count": 0,
+    "hit_rate": 0.65,
+    "hit_rate_open_to_close": 0.65,
+    "hit_rate_close_to_close": 0.6,
+    "avg_realized_return": 0.011063,
+    "avg_open_to_close_ret": 0.011063,
+    "avg_close_to_close_ret": 0.014403,
+    "avg_net_ret_est": 0.005265,
+    "excess_vs_taiex": 0.00607,
+    "verdict_counts": {
+      "收盤站穩": 12,
+      "觸及": 2,
+      "失效": 4,
+      "觸發未守": 2
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "daytrade": {
+    "total_picks": 9,
+    "verifiable_count": 9,
+    "missing_count": 0,
+    "hit_rate": 0.6667,
+    "hit_rate_open_to_close": 0.6667,
+    "hit_rate_close_to_close": 0.6667,
+    "avg_realized_return": 0.013956,
+    "avg_open_to_close_ret": 0.013956,
+    "avg_close_to_close_ret": 0.02876,
+    "avg_net_ret_est": 0.009658,
+    "excess_vs_taiex": 0.01906,
+    "verdict_counts": {
+      "收盤站穩": 6,
+      "失效": 2,
+      "觸發未守": 1
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "compliance": {
+    "price_cap_violations": 0,
+    "punish_violations": 0,
+    "swing_daytrade_overlaps": 0,
+    "all_compliant": true
+  },
+  "forward_returns": {
+    "fwd_3d_ret": {
+      "count": 1,
+      "avg": -0.034169,
+      "hit_rate": 0.0
+    },
+    "fwd_5d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    },
+    "fwd_20d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    }
+  },
+  "factor_attribution": {
+    "swing": {
+      "industry_rs_20d": {
+        "sample_count": 3,
+        "ic_pearson": -0.49096,
+        "mean_return": 0.010951,
+        "pos_minus_neg_spread": null
+      },
+      "inst_flow_5d_adv20": {
+        "sample_count": 3,
+        "ic_pearson": 0.771989,
+        "mean_return": 0.010951,
+        "pos_minus_neg_spread": null
+      },
+      "low_vol_20d": {
+        "sample_count": 3,
+        "ic_pearson": 0.999504,
+        "mean_return": 0.010951,
+        "pos_minus_neg_spread": null
+      },
+      "risk_adj_rs_20d": {
+        "sample_count": 3,
+        "ic_pearson": 0.583413,
+        "mean_return": 0.010951,
+        "pos_minus_neg_spread": null
+      }
+    },
+    "daytrade": {
+      "anti_chase_5d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.013319,
+        "pos_minus_neg_spread": null
+      },
+      "ft_consensus_strength": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.013319,
+        "pos_minus_neg_spread": null
+      },
+      "inst_net_val_adv20": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.013319,
+        "pos_minus_neg_spread": null
+      },
+      "vol_surge_20d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": -0.013319,
+        "pos_minus_neg_spread": null
+      }
+    }
+  },
+  "daily_breakdown": [
+    {
+      "date": "2026-12-21",
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 7,
+      "taiex_ret": 0.028184,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "status": "missing",
+      "is_stale_date": null,
+      "mi_index_stale": null,
+      "audited_count": 0,
+      "taiex_ret": null
+    },
+    {
+      "date": "2026-12-23",
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 7,
+      "taiex_ret": -0.036112,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 13,
+      "taiex_ret": 0.02063,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "status": "stale",
+      "is_stale_date": true,
+      "audit_is_stale_date": true,
+      "mi_index_stale": true,
+      "audited_count": 6,
+      "taiex_ret": 0.02063,
+      "stale_sources": [
+        "twse_fmtqik",
+        "twse_mi_index",
+        "twse_institutional_bfi82u",
+        "twse_t86",
+        "twse_mi_margn",
+        "twse_bwibbu",
+        "twse_twtb4u"
+      ]
+    }
+  ]
+}

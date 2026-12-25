@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0",
+  "strategy_version": "winning_strategy_v1",
+  "frozen_at": "2026-11-29T11:26:27Z",
+  "universe_guardrails": {
+    "max_price": 300.0,
+    "adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "common_stock_only": true,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_notice": false,
+    "exclude_etf_and_tdr": true,
+    "daytrade_require_not_suspended": true,
+    "skip_limit_up_open": true
+  },
+  "swing_strategy": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "name": "Swing Sector-RS + Flow Rotation 20d (Top-5)",
+    "mode": "swing",
+    "deploy_recommendation": "deploy_with_caution",
+    "normalization": "cross_sectional_rank_gaussian",
+    "factors": {
+      "industry_rs_20d": 0.187935,
+      "main_force_accum_5d_adv20": 0.217574,
+      "whale_accum_tdcc": 0.167574,
+      "inst_flow_5d_adv20": 0.118453,
+      "risk_adj_rs_20d": 0.16091,
+      "low_vol_20d": 0.147554
+    },
+    "anti_chase_filters": {
+      "max_ret_1d": 0.06,
+      "max_ret_5d": 0.15,
+      "exclude_prior_limit_up_lock": true,
+      "min_score_threshold": null
+    },
+    "guardrails": {
+      "max_price": 300.0,
+      "min_adv20_twd": 30000000.0,
+      "common_stock_only": true,
+      "exclude_financials": true,
+      "exclude_punish": true,
+      "exclude_daytrade_suspended": false
+    },
+    "top_k": 5,
+    "holding_days": 20,
+    "regime_gate": {
+      "enabled": false,
+      "gate_column": null,
+      "mode": "none"
+    }
+  },
+  "daytrade_strategy": {
+    "strategy_id": "dt_selective_regime_k3",
+    "name": "Daytrade Selective High-Conviction Regime-Gated (Top-3)",
+    "mode": "daytrade",
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "normalization": "cross_sectional_rank_gaussian",
+    "factors": {
+      "anti_chase_5d": 0.25,
+      "main_force_accum_5d_adv20": 0.2,
+      "inst_net_val_adv20": 0.2,
+      "ft_consensus_strength": 0.15,
+      "whale_accum_tdcc": 0.05,
+      "vol_surge_20d": 0.15
+    },
+    "anti_chase_filters": {
+      "max_ret_1d": 0.05,
+      "max_ret_5d": null,
+      "exclude_prior_limit_up_lock": true,
+      "min_score_threshold": 0.85
+    },
+    "guardrails": {
+      "max_price": 300.0,
+      "min_adv20_twd": 100000000.0,
+      "common_stock_only": true,
+      "exclude_financials": true,
+      "exclude_punish": true,
+      "exclude_daytrade_suspended": true
+    },
+    "top_k": 3,
+    "holding_days": 1,
+    "regime_gate": {
+      "enabled": true,
+      "gate_column": "regime_risk_on",
+      "mode": "binary_signal_suppression"
+    }
+  },
+  "calibration_meta": {
+    "source_week": "2026-W52",
+    "approved": false,
+    "mode": "propose",
+    "status": "updated",
+    "reason": "已依據 2026-W52 因子歸因（非陳舊 3 日、可驗證 33 檔）提出有界權重調整（單因子上限 ±0.05），更新區塊：swing_strategy；本提案為未核准之候選版本（approved=false），須經人工審核後始得推廣。",
+    "deltas": {
+      "swing_strategy": {
+        "industry_rs_20d": -0.032065,
+        "main_force_accum_5d_adv20": -0.012426,
+        "whale_accum_tdcc": -0.012426,
+        "inst_flow_5d_adv20": 0.018453,
+        "risk_adj_rs_20d": 0.01091,
+        "low_vol_20d": 0.027554
+      },
+      "daytrade_strategy": {
+        "anti_chase_5d": 0.0,
+        "main_force_accum_5d_adv20": 0.0,
+        "inst_net_val_adv20": 0.0,
+        "ft_consensus_strength": 0.0,
+        "whale_accum_tdcc": 0.0,
+        "vol_surge_20d": 0.0
+      }
+    },
+    "sample_stats": {
+      "trading_days_found": 4,
+      "non_stale_days": 3,
+      "stale_days": 1,
+      "verifiable_picks": 33,
+      "min_days_required": 3,
+      "min_verifiable_required": 15,
+      "max_delta": 0.05
+    }
+  }
+}
