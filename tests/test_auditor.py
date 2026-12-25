@@ -626,3 +626,210 @@ def test_next_day_candidates_strips_dict_keys_and_merges_close_facts_punish_noti
     assert audit_res["swing_audit"][0]["is_punish"] is True
 
 
+def test_frozen_strategy_m3_weights_and_used_weight_normalization_parity() -> None:
+    import math
+    from src.quant.auditor import FROZEN_WINNING_STRATEGY
+    from src.quant.weekly_optimizer import propose_strategy_update
+
+    sw_w = FROZEN_WINNING_STRATEGY["swing_strategy"]["factors"]
+    dt_w = FROZEN_WINNING_STRATEGY["daytrade_strategy"]["factors"]
+    assert math.isclose(sum(sw_w.values()), 1.0, abs_tol=1e-9)
+    assert math.isclose(sum(dt_w.values()), 1.0, abs_tol=1e-9)
+    assert sw_w == {
+        "industry_rs_20d": 0.22,
+        "main_force_accum_5d_adv20": 0.23,
+        "whale_accum_tdcc": 0.18,
+        "inst_flow_5d_adv20": 0.10,
+        "risk_adj_rs_20d": 0.15,
+        "low_vol_20d": 0.12,
+    }
+    assert dt_w == {
+        "anti_chase_5d": 0.25,
+        "main_force_accum_5d_adv20": 0.20,
+        "inst_net_val_adv20": 0.20,
+        "ft_consensus_strength": 0.15,
+        "whale_accum_tdcc": 0.05,
+        "vol_surge_20d": 0.15,
+    }
+
+    # Verify used_weight normalization: when optional whale_accum_tdcc is absent,
+    # composite score = weighted_sum / used_weight (NOT shrunk toward 0!)
+    close_facts, snapshot = _build_synthetic_snapshot(n_valid=15)
+    res_no_whale = generate_next_day_candidates("2026-12-18", close_facts, snapshot)
+    top_sw = res_no_whale["swing"]["candidates"][0]
+    assert "whale_accum_tdcc" not in top_sw["factors"]
+    expected_num = sum(sw_w[k] * v for k, v in top_sw["factors"].items())
+    expected_den = sum(abs(sw_w[k]) for k in top_sw["factors"])
+    assert math.isclose(top_sw["score"], expected_num / expected_den, abs_tol=1e-3)
+
+    # Verify M1 weekly_optimizer compatibility with 6-factor FROZEN_WINNING_STRATEGY
+    summary = {
+        "week_id": "2026-W51",
+        "coverage": {"trading_days_found": 5, "non_stale_days": 5, "stale_dates": []},
+        "overall": {"verifiable_count": 30},
+        "factor_attribution": {
+            "swing": {
+                "main_force_accum_5d_adv20": {"ic_pearson": 0.75, "sample_count": 20},
+                "whale_accum_tdcc": {"ic_pearson": 0.65, "sample_count": 20},
+                "low_vol_20d": {"ic_pearson": -0.50, "sample_count": 20},
+            },
+            "daytrade": {
+                "main_force_accum_5d_adv20": {"ic_pearson": 0.60, "sample_count": 15},
+                "vol_surge_20d": {"ic_pearson": -0.40, "sample_count": 15},
+            },
+        },
+    }
+    proposed = propose_strategy_update(FROZEN_WINNING_STRATEGY, summary)
+    assert math.isclose(sum(proposed["swing_strategy"]["factors"].values()), 1.0, abs_tol=1e-9)
+    assert math.isclose(sum(proposed["daytrade_strategy"]["factors"].values()), 1.0, abs_tol=1e-9)
+    assert proposed["daytrade_strategy"]["deploy_recommendation"] == "watchlist_only_no_auto_trade"
+
+
+def test_next_day_candidates_surfaces_chip_metadata_and_excludes_tdcc_anomaly() -> None:
+    close_facts, snapshot = _build_synthetic_snapshot(n_valid=10)
+    hist_stocks: dict[str, Any] = {}
+    for i in range(10):
+        code = f"{1501 + i}"
+        is_top = code == "1510"
+        is_anom = code == "1509"
+        hist_stocks[code] = {
+            "adv20_twd": 300_000_000.0,
+            "ret_1d": 0.01,
+            "ret_5d": 0.02,
+            "industry_rs_20d": 0.05,
+            "inst_flow_5d_adv20": 0.03,
+            "risk_adj_rs_20d": 1.0,
+            "low_vol_20d": -0.01,
+            "mf_5d_lots": 4500.0 if is_top else 100.0 * i,
+            "mf_5d_net_val": 450_000_000.0 if is_top else 10_000_000.0 * i,
+            "mf_streak_days": 5 if is_top else 1,
+            "mf_buy_days_5d": 5 if is_top else 2,
+            "mg_5d_diff_lots": -200.0 if is_top else 50.0,
+            "whale_400_cum_diff_pp": 60.0 if is_anom else (3.2 if is_top else 0.1 * i),
+            "whale_400_cum_lots": 88888 if is_anom else (3100 if is_top else 50 * i),
+            "whale_1000_cum_diff_pp": 55.0 if is_anom else (1.8 if is_top else 0.05 * i),
+            "retail_lt50_cum_diff_pp": -55.0 if is_anom else (-1.0 if is_top else 0.0),
+            "tdcc_is_anomaly": is_anom,
+        }
+
+    res = generate_next_day_candidates(
+        "2026-12-18",
+        close_facts,
+        snapshot,
+        history_panel={"regime_risk_on": True, "stocks": hist_stocks},
+    )
+    sw_cands = res["swing"]["candidates"]
+    assert sw_cands[0]["code"] == "1510"
+    assert sw_cands[0]["main_force_5d_lots"] == 4500.0
+    assert sw_cands[0]["main_force_streak_days"] == 5
+    assert sw_cands[0]["whale_400_cum_diff_pp"] == 3.2
+    assert sw_cands[0]["whale_400_cum_lots"] == 3100
+    assert "main_force_accum_5d_adv20" in sw_cands[0]["factors"]
+    assert "whale_accum_tdcc" in sw_cands[0]["factors"]
+
+    by_code = {c["code"]: c for c in sw_cands}
+    if "1509" in by_code:
+        assert "whale_accum_tdcc" not in by_code["1509"]["factors"]
+        assert by_code["1509"]["whale_400_cum_diff_pp"] is None
+        assert by_code["1509"]["whale_400_cum_lots"] is None
+
+
+def test_auditor_anomaly_guard_blocks_prepopulated_whale_accum_tdcc_for_swing_and_daytrade() -> None:
+    """Regression test: tdcc_is_anomaly=True MUST block pre-populated whale_accum_tdcc=9.99 in both swing & daytrade."""
+    close_facts, snapshot = _build_synthetic_snapshot(n_valid=15)
+    hist_stocks: dict[str, Any] = {}
+    for i in range(15):
+        code = f"{1501 + i}"
+        if code == "1515":
+            # Guaranteed swing candidate, flagged anomalous with poisoned whale_accum_tdcc=9.99
+            hist_stocks[code] = {
+                "adv20_twd": 300_000_000.0,
+                "ret_1d": 0.01,
+                "ret_5d": 0.02,
+                "industry_rs_20d": 0.50,
+                "inst_flow_5d_adv20": 0.50,
+                "risk_adj_rs_20d": 5.0,
+                "low_vol_20d": -0.005,
+                "main_force_accum_5d_adv20": 0.80,
+                "tdcc_is_anomaly": True,
+                "whale_accum_tdcc": 9.99,
+            }
+            snapshot["stocks"][code]["tdcc_is_anomaly"] = True
+            snapshot["stocks"][code]["whale_accum_tdcc"] = 9.99
+        elif code == "1501":
+            # Weak swing (excluded from top-5 swing), strong daytrade, flagged anomalous with whale_accum_tdcc=9.99
+            hist_stocks[code] = {
+                "adv20_twd": 300_000_000.0,
+                "ret_1d": -0.01,
+                "ret_5d": -0.05,
+                "industry_rs_20d": -0.50,
+                "inst_flow_5d_adv20": -0.50,
+                "risk_adj_rs_20d": -5.0,
+                "low_vol_20d": -0.10,
+                "anti_chase_5d": 0.50,
+                "inst_net_val_adv20": 0.90,
+                "ft_consensus_strength": 0.90,
+                "vol_surge_20d": 5.0,
+                "main_force_accum_5d_adv20": 0.90,
+                "tdcc_is_anomaly": True,
+                "whale_accum_tdcc": 9.99,
+            }
+            snapshot["stocks"][code]["tdcc_is_anomaly"] = True
+            snapshot["stocks"][code]["whale_accum_tdcc"] = 9.99
+        elif code == "1502":
+            # Weak swing (excluded from top-5 swing), strong daytrade, non-anomalous
+            hist_stocks[code] = {
+                "adv20_twd": 300_000_000.0,
+                "ret_1d": -0.005,
+                "ret_5d": -0.04,
+                "industry_rs_20d": -0.45,
+                "inst_flow_5d_adv20": -0.45,
+                "risk_adj_rs_20d": -4.5,
+                "low_vol_20d": -0.09,
+                "anti_chase_5d": 0.45,
+                "inst_net_val_adv20": 0.85,
+                "ft_consensus_strength": 0.85,
+                "vol_surge_20d": 4.5,
+                "main_force_accum_5d_adv20": 0.95,
+                "tdcc_is_anomaly": False,
+                "whale_accum_tdcc": 2.0,
+            }
+        else:
+            hist_stocks[code] = {
+                "adv20_twd": 300_000_000.0,
+                "ret_1d": 0.01,
+                "ret_5d": 0.02,
+                "industry_rs_20d": 0.01 * i,
+                "inst_flow_5d_adv20": 0.01 * i,
+                "risk_adj_rs_20d": 0.2 * i,
+                "low_vol_20d": -0.02,
+                "anti_chase_5d": -0.01 * i,
+                "inst_net_val_adv20": 0.01 * i,
+                "ft_consensus_strength": 0.01 * i,
+                "vol_surge_20d": 1.0 + 0.05 * i,
+                "main_force_accum_5d_adv20": 0.02 * i,
+                "tdcc_is_anomaly": False,
+                "whale_accum_tdcc": 0.5 + 0.1 * i,
+            }
+
+    res = generate_next_day_candidates(
+        "2026-12-18",
+        close_facts,
+        snapshot,
+        history_panel={"regime_risk_on": True, "stocks": hist_stocks},
+    )
+    sw_by_code = {c["code"]: c for c in res["swing"]["candidates"]}
+    dt_by_code = {c["code"]: c for c in res["daytrade"]["candidates"]}
+
+    assert "1515" in sw_by_code
+    assert "whale_accum_tdcc" not in sw_by_code["1515"]["factors"]
+    assert any("whale_accum_tdcc" in c["factors"] for code, c in sw_by_code.items() if code != "1515")
+
+    assert "1501" in dt_by_code
+    assert "whale_accum_tdcc" not in dt_by_code["1501"]["factors"]
+    assert "1502" in dt_by_code
+    assert "whale_accum_tdcc" in dt_by_code["1502"]["factors"]
+
+
+
+

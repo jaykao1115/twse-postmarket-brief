@@ -8,6 +8,7 @@ import shutil
 import sys
 
 from src.ai.reviewer import build_verification_sample, generate_postmarket_review
+from src.collectors.chip_panel import build_chip_history_panel
 from src.collectors.premarket_loader import load_today_premarket_brief
 from src.collectors.sheets_readonly import read_simulation_ledger_readonly
 from src.collectors.twse_close import collect_all_postmarket_facts
@@ -103,10 +104,22 @@ def main() -> int:
         close_facts=close_facts,
         market_snapshot=market_snapshot,
     )
+    history_panel = None
+    if not args.sample:
+        built_panel = build_chip_history_panel(
+            as_of_date=target_date,
+            mode="postmarket",
+            reports_dir=REPORTS_DIR,
+            current_snapshot=market_snapshot,
+        )
+        if built_panel.get("stocks"):
+            history_panel = built_panel
+
     next_day_candidates = generate_next_day_candidates(
         target_date=target_date,
         close_facts=close_facts,
         market_snapshot=market_snapshot,
+        history_panel=history_panel,
     )
 
     print("[3/6] 執行盤後逐項檢討與紅隊反向自檢...")

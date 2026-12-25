@@ -23,6 +23,10 @@ import statistics
 from pathlib import Path
 from typing import Any
 
+from src.collectors.chip_panel import (
+    compute_main_force_accum_5d_adv20,
+    compute_whale_accum_tdcc,
+)
 from src.config import STANDARD_HIT_LABELS
 
 COMMON_STOCK_RE = re.compile(r"^[1-9]\d{3}$")
@@ -56,10 +60,12 @@ FROZEN_WINNING_STRATEGY: dict[str, Any] = {
         "deploy_recommendation": "deploy_with_caution",
         "normalization": "cross_sectional_rank_gaussian",
         "factors": {
-            "industry_rs_20d": 0.30,
-            "inst_flow_5d_adv20": 0.25,
-            "risk_adj_rs_20d": 0.25,
-            "low_vol_20d": 0.20,
+            "industry_rs_20d": 0.22,
+            "main_force_accum_5d_adv20": 0.23,
+            "whale_accum_tdcc": 0.18,
+            "inst_flow_5d_adv20": 0.10,
+            "risk_adj_rs_20d": 0.15,
+            "low_vol_20d": 0.12,
         },
         "anti_chase_filters": {
             "max_ret_1d": 0.06,
@@ -93,10 +99,12 @@ FROZEN_WINNING_STRATEGY: dict[str, Any] = {
         ),
         "normalization": "cross_sectional_rank_gaussian",
         "factors": {
-            "anti_chase_5d": 0.30,
-            "inst_net_val_adv20": 0.25,
-            "ft_consensus_strength": 0.25,
-            "vol_surge_20d": 0.20,
+            "anti_chase_5d": 0.25,
+            "main_force_accum_5d_adv20": 0.20,
+            "inst_net_val_adv20": 0.20,
+            "ft_consensus_strength": 0.15,
+            "whale_accum_tdcc": 0.05,
+            "vol_surge_20d": 0.15,
         },
         "anti_chase_filters": {
             "max_ret_1d": 0.05,
@@ -821,7 +829,17 @@ def generate_next_day_candidates(
         inst_shares = _safe_float(t86_rec.get("inst_total_net_shares")) or 0.0
         foreign_shares = _safe_float(t86_rec.get("foreign_net_shares")) or 0.0
         trust_shares = _safe_float(t86_rec.get("trust_net_shares")) or 0.0
+        dealer_self_shares = _safe_float(t86_rec.get("dealer_self_net_shares"))
+        dealer_hedge_shares = _safe_float(t86_rec.get("dealer_hedge_net_shares"))
+        dealer_shares = _safe_float(t86_rec.get("dealer_net_shares"))
+        if dealer_self_shares is not None:
+            active_mf_shares = foreign_shares + trust_shares + dealer_self_shares
+        elif dealer_shares is not None and dealer_hedge_shares is not None:
+            active_mf_shares = foreign_shares + trust_shares + (dealer_shares - dealer_hedge_shares)
+        else:
+            active_mf_shares = inst_shares
         inst_net_val = inst_shares * close_px
+        active_mf_net_val = active_mf_shares * close_px
 
         h = _safe_float(rec.get("high")) or close_px
         l = _safe_float(rec.get("low")) or close_px
@@ -843,11 +861,91 @@ def generate_next_day_candidates(
             "is_notice": (code in notice_codes) or bool(rec.get("is_notice")),
             "daytrade_suspended": dt_suspended,
             "inst_net_val": inst_net_val,
+            "active_mf_net_val": active_mf_net_val,
             "foreign_net_val": foreign_shares * close_px,
             "trust_net_val": trust_shares * close_px,
             "turnover_twd": _safe_float(rec.get("turnover_twd")) or adv20,
             "intraday_range": intraday_range,
             "hist": hist,
+            "raw_rec": rec,
+        }
+
+    def _resolve_chip_factors(item: dict[str, Any], adv: float) -> tuple[float | None, float | None]:
+        h_map = item["hist"]
+        raw_rec = item["raw_rec"]
+
+        mf_fac = _safe_float(h_map.get("main_force_accum_5d_adv20"))
+        if mf_fac is None:
+            mf_fac = _safe_float(raw_rec.get("main_force_accum_5d_adv20"))
+        if mf_fac is None:
+            mf_5d_nv = _safe_float(h_map.get("mf_5d_net_val"))
+            if mf_5d_nv is None:
+                mf_5d_nv = _safe_float(raw_rec.get("mf_5d_net_val"))
+            if mf_5d_nv is not None:
+                mf_fac = compute_main_force_accum_5d_adv20(
+                    mf_5d_nv,
+                    adv,
+                    mf_streak_days=int(_safe_float(h_map.get("mf_streak_days")) or _safe_float(raw_rec.get("mf_streak_days")) or 0),
+                    mf_buy_days_5d=int(_safe_float(h_map.get("mf_buy_days_5d")) or _safe_float(raw_rec.get("mf_buy_days_5d")) or 0),
+                    mg_5d_diff_lots=_safe_float(h_map.get("mg_5d_diff_lots")) if _safe_float(h_map.get("mg_5d_diff_lots")) is not None else _safe_float(raw_rec.get("mg_5d_diff_lots")),
+                    mf_5d_lots=_safe_float(h_map.get("mf_5d_lots")) or _safe_float(raw_rec.get("mf_5d_lots")) or 0.0,
+                )
+            elif not has_history:
+                mf_fac = item["active_mf_net_val"] / adv
+
+        is_tdcc_anom = bool(h_map.get("tdcc_is_anomaly", False)) or bool(raw_rec.get("tdcc_is_anomaly", False))
+        whale_fac: float | None = None
+        if not is_tdcc_anom:
+            whale_fac = _safe_float(h_map.get("whale_accum_tdcc"))
+            if whale_fac is None:
+                whale_fac = _safe_float(raw_rec.get("whale_accum_tdcc"))
+            if whale_fac is None:
+                w400 = _safe_float(h_map.get("whale_400_cum_diff_pp"))
+                if w400 is None:
+                    w400 = _safe_float(raw_rec.get("whale_400_cum_diff_pp"))
+                if w400 is not None:
+                    w1000 = _safe_float(h_map.get("whale_1000_cum_diff_pp"))
+                    if w1000 is None:
+                        w1000 = _safe_float(raw_rec.get("whale_1000_cum_diff_pp")) or 0.0
+                    ret50 = _safe_float(h_map.get("retail_lt50_cum_diff_pp"))
+                    if ret50 is None:
+                        ret50 = _safe_float(raw_rec.get("retail_lt50_cum_diff_pp")) or 0.0
+                    whale_fac = compute_whale_accum_tdcc(w400, w1000, ret50, is_anomaly=False)
+
+        return mf_fac, whale_fac
+
+    def _candidate_chip_meta(item: dict[str, Any]) -> dict[str, Any]:
+        h_map = item["hist"]
+        raw_rec = item["raw_rec"]
+        is_tdcc_anom = bool(h_map.get("tdcc_is_anomaly", False)) or bool(raw_rec.get("tdcc_is_anomaly", False))
+
+        mf_lots = _safe_float(h_map.get("mf_5d_lots"))
+        if mf_lots is None:
+            mf_lots = _safe_float(raw_rec.get("mf_5d_lots"))
+        if mf_lots is None:
+            mf_lots = _safe_float(raw_rec.get("main_force_5d_lots"))
+
+        mf_streak = _safe_float(h_map.get("mf_streak_days"))
+        if mf_streak is None:
+            mf_streak = _safe_float(raw_rec.get("mf_streak_days"))
+        if mf_streak is None:
+            mf_streak = _safe_float(raw_rec.get("main_force_streak_days"))
+
+        w400_pp = None if is_tdcc_anom else (
+            _safe_float(h_map.get("whale_400_cum_diff_pp"))
+            if _safe_float(h_map.get("whale_400_cum_diff_pp")) is not None
+            else _safe_float(raw_rec.get("whale_400_cum_diff_pp"))
+        )
+        w400_lots = None if is_tdcc_anom else (
+            _safe_float(h_map.get("whale_400_cum_lots"))
+            if _safe_float(h_map.get("whale_400_cum_lots")) is not None
+            else _safe_float(raw_rec.get("whale_400_cum_lots"))
+        )
+        return {
+            "main_force_5d_lots": round(mf_lots, 2) if mf_lots is not None else None,
+            "main_force_streak_days": int(mf_streak) if mf_streak is not None else None,
+            "whale_400_cum_diff_pp": round(w400_pp, 4) if w400_pp is not None else None,
+            "whale_400_cum_lots": int(round(w400_lots)) if w400_lots is not None else None,
         }
 
     # --- 1. 波段策略：sw_sector_flow_20d_k5 (Top-5, 20d) ---
@@ -870,41 +968,68 @@ def generate_next_day_candidates(
     sw_raw_factors: dict[str, dict[str, float]] = {k: {} for k in sw_weights}
     for code, item in sw_eligible.items():
         h = item["hist"]
+        raw_rec = item["raw_rec"]
         r1 = item["ret_1d"] if item["ret_1d"] is not None else 0.0
         adv = max(item["adv20_twd"], 1.0)
 
         ind_rs = _safe_float(h.get("industry_rs_20d"))
         if ind_rs is None:
+            ind_rs = _safe_float(raw_rec.get("industry_rs_20d"))
+        if ind_rs is None:
             ind_rs = r1 - taiex_ret
         flow_5d = _safe_float(h.get("inst_flow_5d_adv20"))
+        if flow_5d is None:
+            flow_5d = _safe_float(raw_rec.get("inst_flow_5d_adv20"))
         if flow_5d is None:
             flow_5d = item["inst_net_val"] / adv
         risk_adj = _safe_float(h.get("risk_adj_rs_20d"))
         if risk_adj is None:
+            risk_adj = _safe_float(raw_rec.get("risk_adj_rs_20d"))
+        if risk_adj is None:
             risk_adj = (r1 - taiex_ret) / item["intraday_range"]
         low_vol = _safe_float(h.get("low_vol_20d"))
         if low_vol is None:
+            low_vol = _safe_float(raw_rec.get("low_vol_20d"))
+        if low_vol is None:
             low_vol = -item["intraday_range"]
 
-        fac_vals = {
+        mf_fac, whale_fac = _resolve_chip_factors(item, adv)
+
+        fac_vals: dict[str, float | None] = {
             "industry_rs_20d": ind_rs,
             "inst_flow_5d_adv20": flow_5d,
             "risk_adj_rs_20d": risk_adj,
             "low_vol_20d": low_vol,
+            "main_force_accum_5d_adv20": mf_fac,
+            "whale_accum_tdcc": whale_fac,
         }
         for fk in sw_weights:
             if fk in fac_vals:
-                sw_raw_factors[fk][code] = fac_vals[fk]
+                v = fac_vals[fk]
+            else:
+                v = _safe_float(h.get(fk))
+                if v is None:
+                    v = _safe_float(raw_rec.get(fk))
+            if v is not None:
+                sw_raw_factors[fk][code] = v
 
     sw_norm_factors = {fk: _rank_gaussian(vals) for fk, vals in sw_raw_factors.items()}
     sw_scored: list[tuple[float, str, dict[str, float]]] = []
     for code in sw_eligible:
-        score = 0.0
+        weighted_sum = 0.0
+        used_weight = 0.0
         f_detail: dict[str, float] = {}
         for fk, w in sw_weights.items():
-            z = sw_norm_factors.get(fk, {}).get(code, 0.0)
-            score += float(w) * z
-            f_detail[fk] = round(z, 4)
+            wf = float(w)
+            z_map = sw_norm_factors.get(fk) or {}
+            if code in z_map:
+                z = z_map[code]
+                weighted_sum += wf * z
+                used_weight += abs(wf)
+                f_detail[fk] = round(z, 4)
+        if used_weight <= 0.0:
+            continue
+        score = weighted_sum / used_weight
         sw_scored.append((score, code, f_detail))
 
     sw_scored.sort(key=lambda x: (-x[0], x[1]))
@@ -923,6 +1048,7 @@ def generate_next_day_candidates(
                 "factors": f_detail,
                 "is_punish": item["is_punish"],
                 "is_notice": item["is_notice"],
+                **_candidate_chip_meta(item),
             }
         )
     selected_swing_codes = {c["code"] for c in swing_candidates}
@@ -956,16 +1082,23 @@ def generate_next_day_candidates(
         dt_raw_factors: dict[str, dict[str, float]] = {k: {} for k in dt_weights}
         for code, item in dt_eligible.items():
             h = item["hist"]
+            raw_rec = item["raw_rec"]
             r1 = item["ret_1d"] if item["ret_1d"] is not None else 0.0
             adv = max(item["adv20_twd"], 1.0)
 
             anti_5d = _safe_float(h.get("anti_chase_5d"))
             if anti_5d is None:
+                anti_5d = _safe_float(raw_rec.get("anti_chase_5d"))
+            if anti_5d is None:
                 anti_5d = -(item["ret_5d"] if item["ret_5d"] is not None else r1)
             inst_adv = _safe_float(h.get("inst_net_val_adv20"))
             if inst_adv is None:
+                inst_adv = _safe_float(raw_rec.get("inst_net_val_adv20"))
+            if inst_adv is None:
                 inst_adv = item["inst_net_val"] / adv
             ft_cons = _safe_float(h.get("ft_consensus_strength"))
+            if ft_cons is None:
+                ft_cons = _safe_float(raw_rec.get("ft_consensus_strength"))
             if ft_cons is None:
                 f_val = item["foreign_net_val"]
                 t_val = item["trust_net_val"]
@@ -977,27 +1110,47 @@ def generate_next_day_candidates(
                     ft_cons = 0.0
             vol_surge = _safe_float(h.get("vol_surge_20d"))
             if vol_surge is None:
+                vol_surge = _safe_float(raw_rec.get("vol_surge_20d"))
+            if vol_surge is None:
                 vol_surge = item["turnover_twd"] / adv
+
+            mf_fac, whale_fac = _resolve_chip_factors(item, adv)
 
             fac_vals = {
                 "anti_chase_5d": anti_5d,
                 "inst_net_val_adv20": inst_adv,
                 "ft_consensus_strength": ft_cons,
                 "vol_surge_20d": vol_surge,
+                "main_force_accum_5d_adv20": mf_fac,
+                "whale_accum_tdcc": whale_fac,
             }
             for fk in dt_weights:
                 if fk in fac_vals:
-                    dt_raw_factors[fk][code] = fac_vals[fk]
+                    v = fac_vals[fk]
+                else:
+                    v = _safe_float(h.get(fk))
+                    if v is None:
+                        v = _safe_float(raw_rec.get(fk))
+                if v is not None:
+                    dt_raw_factors[fk][code] = v
 
         dt_norm_factors = {fk: _rank_gaussian(vals) for fk, vals in dt_raw_factors.items()}
         dt_scored: list[tuple[float, str, dict[str, float]]] = []
         for code in dt_eligible:
-            score = 0.0
+            weighted_sum = 0.0
+            used_weight = 0.0
             f_detail: dict[str, float] = {}
             for fk, w in dt_weights.items():
-                z = dt_norm_factors.get(fk, {}).get(code, 0.0)
-                score += float(w) * z
-                f_detail[fk] = round(z, 4)
+                wf = float(w)
+                z_map = dt_norm_factors.get(fk) or {}
+                if code in z_map:
+                    z = z_map[code]
+                    weighted_sum += wf * z
+                    used_weight += abs(wf)
+                    f_detail[fk] = round(z, 4)
+            if used_weight <= 0.0:
+                continue
+            score = weighted_sum / used_weight
             if dt_min_score is not None and score < dt_min_score:
                 continue
             dt_scored.append((score, code, f_detail))
@@ -1018,6 +1171,7 @@ def generate_next_day_candidates(
                     "is_punish": item["is_punish"],
                     "is_notice": item["is_notice"],
                     "daytrade_suspended": item["daytrade_suspended"],
+                    **_candidate_chip_meta(item),
                 }
             )
 
