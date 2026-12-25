@@ -11,6 +11,7 @@ from src.ai.reviewer import build_verification_sample, generate_postmarket_revie
 from src.collectors.chip_panel import build_chip_history_panel
 from src.collectors.premarket_loader import load_today_premarket_brief
 from src.collectors.sheets_readonly import read_simulation_ledger_readonly
+from src.collectors.trading_calendar import check_twse_trading_day
 from src.collectors.twse_close import collect_all_postmarket_facts
 from src.config import REPORTS_DIR, SCRATCH_DIR, load_settings, output_filenames, taipei_now
 from src.notifiers.gdrive import upload_to_gdrive
@@ -36,6 +37,11 @@ def parse_args() -> argparse.Namespace:
         "--dry-run",
         action="store_true",
         help="僅產出與驗證檔案，不推播 Telegram 與備份 Google Drive",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="強制執行（略過台股開盤日檢核）",
     )
     return parser.parse_args()
 
@@ -71,6 +77,16 @@ def _extract_watchlist_codes(premarket: dict) -> set[str]:
 def main() -> int:
     args = parse_args()
     target_date: str = args.date
+
+    if not args.force and not args.sample:
+        trading_day = check_twse_trading_day(target_date)
+        if not trading_day.get("is_trading_day", True):
+            print(
+                f"[SKIP] {target_date} 台股未開盤（{trading_day.get('reason', '休市')}，"
+                f"來源：{trading_day.get('source', 'unknown')}），略過本日盤後檢討排程。"
+            )
+            return 0
+
     settings = load_settings()
     names = output_filenames(target_date)
 

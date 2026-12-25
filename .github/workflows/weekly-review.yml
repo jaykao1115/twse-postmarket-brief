@@ -26,6 +26,10 @@ on:
           - propose
           - shadow
         default: propose
+      force_run:
+        description: '強制執行（略過全週休市檢核）'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -35,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: Asia/Taipei
+      TWSE_EXTRA_CLOSED_DATES: ${{ vars.TWSE_EXTRA_CLOSED_DATES }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
@@ -63,12 +68,38 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install minimal Python dependencies
+      - name: Check if target week (Mon-Fri) has at least 1 TWSE trading day
+        id: trading_week
         if: steps.dedup.outputs.skip != 'true'
+        env:
+          WEEK_END_INPUT: ${{ github.event.inputs.week_end_date }}
+          FORCE_RUN_INPUT: ${{ github.event.inputs.force_run }}
+          SAMPLE_MODE_INPUT: ${{ github.event.inputs.sample_mode }}
+        run: |
+          # 本排程於週六 05:35 TST 檢討當週一至週五，絕不以「今日是否開盤」攔截；
+          # 僅當目標週（週一至週五）5 個工作日全數休市（如完整農曆春節週）時才略過。
+          if [ "$FORCE_RUN_INPUT" = "true" ] || [ "$SAMPLE_MODE_INPUT" = "true" ]; then
+            echo "has_trading_day=true" >> "$GITHUB_OUTPUT"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "已啟用 force_run 或 sample_mode，略過全週休市檢核。"
+            exit 0
+          fi
+          WEEK_END="${WEEK_END_INPUT:-auto}"
+          RESULT_JSON=$(python3 -m src.collectors.trading_calendar --week-end "$WEEK_END" --github-output)
+          HAS_TRADING=$(python3 -c 'import json, sys; print("true" if json.loads(sys.argv[1]).get("has_trading_day") else "false")' "$RESULT_JSON")
+          if [ "$HAS_TRADING" = "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install minimal Python dependencies
+        if: steps.dedup.outputs.skip != 'true' && steps.trading_week.outputs.skip != 'true'
         run: pip install --no-cache-dir requests
 
       - name: Run Weekly Strategy Review pipeline
-        if: steps.dedup.outputs.skip != 'true'
+        if: steps.dedup.outputs.skip != 'true' && steps.trading_week.outputs.skip != 'true'
         env:
           WEEK_END_INPUT: ${{ github.event.inputs.week_end_date }}
           MODE_INPUT: ${{ github.event.inputs.mode }}
@@ -91,7 +122,7 @@ jobs:
           python -m src.weekly_main "${ARGS[@]}"
 
       - name: Upload weekly review artifact
-        if: steps.dedup.outputs.skip != 'true'
+        if: steps.dedup.outputs.skip != 'true' && steps.trading_week.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: twse-weekly-review-${{ steps.dedup.outputs.week_id }}-${{ github.run_id }}
@@ -99,7 +130,7 @@ jobs:
           retention-days: 30
 
       - name: Commit & archive weekly review to repository
-        if: steps.dedup.outputs.skip != 'true' && github.event.inputs.dry_run != 'true' && github.event.inputs.sample_mode != 'true'
+        if: steps.dedup.outputs.skip != 'true' && steps.trading_week.outputs.skip != 'true' && github.event.inputs.dry_run != 'true' && github.event.inputs.sample_mode != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
