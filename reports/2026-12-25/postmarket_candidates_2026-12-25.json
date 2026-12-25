@@ -1,0 +1,224 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-25",
+  "signal_date": "2026-12-25",
+  "is_stale_date": true,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "history_panel_20d",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": true,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": 0.02063,
+      "breadth_up": 651,
+      "breadth_down": 321,
+      "foreign_net_billion_twd": 253.0
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 285,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "2501",
+        "name": "國建",
+        "close": 22.55,
+        "adv20_twd": 55848358.5,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.6168,
+        "factors": {
+          "industry_rs_20d": 2.9192,
+          "main_force_accum_5d_adv20": 0.9959,
+          "inst_flow_5d_adv20": 0.9816,
+          "risk_adj_rs_20d": 2.2482,
+          "low_vol_20d": 0.159
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 720.83,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 2,
+        "code": "2609",
+        "name": "陽明",
+        "close": 60.4,
+        "adv20_twd": 645843954.5,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.5004,
+        "factors": {
+          "industry_rs_20d": 1.3018,
+          "main_force_accum_5d_adv20": 1.2816,
+          "inst_flow_5d_adv20": 1.2425,
+          "risk_adj_rs_20d": 2.0685,
+          "low_vol_20d": 1.7886
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 5440.25,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 3,
+        "code": "2597",
+        "name": "潤弘",
+        "close": 202.0,
+        "adv20_twd": 171560646.29,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.4916,
+        "factors": {
+          "industry_rs_20d": 1.5727,
+          "main_force_accum_5d_adv20": 2.1497,
+          "inst_flow_5d_adv20": 1.9989,
+          "risk_adj_rs_20d": 1.0554,
+          "low_vol_20d": 0.2037
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 1674.72,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 4,
+        "code": "6670",
+        "name": "復盛應用",
+        "close": 290.0,
+        "adv20_twd": 93679386.0,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.4426,
+        "factors": {
+          "industry_rs_20d": -0.5143,
+          "main_force_accum_5d_adv20": 2.2482,
+          "inst_flow_5d_adv20": 2.0685,
+          "risk_adj_rs_20d": 2.9192,
+          "low_vol_20d": 1.119
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 676.94,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 5,
+        "code": "2382",
+        "name": "廣達",
+        "close": 296.0,
+        "adv20_twd": 5375491265.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.2736,
+        "factors": {
+          "industry_rs_20d": 1.0252,
+          "main_force_accum_5d_adv20": 1.7886,
+          "inst_flow_5d_adv20": 1.7076,
+          "risk_adj_rs_20d": 1.0402,
+          "low_vol_20d": 0.6717
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 24913.1,
+        "main_force_streak_days": 3,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": false,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "1229",
+        "name": "聯華",
+        "close": 41.9,
+        "adv20_twd": 171294501.33,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.2363,
+        "factors": {
+          "anti_chase_5d": 0.5572,
+          "main_force_accum_5d_adv20": 1.7661,
+          "inst_net_val_adv20": 1.6391,
+          "ft_consensus_strength": -0.0075,
+          "vol_surge_20d": 2.3686
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false,
+        "main_force_5d_lots": 6872.95,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 2,
+        "code": "2006",
+        "name": "東和鋼鐵",
+        "close": 88.9,
+        "adv20_twd": 240873497.0,
+        "adv20_source": "single_day_turnover_proxy",
+        "score": 1.1574,
+        "factors": {
+          "anti_chase_5d": 0.5227,
+          "main_force_accum_5d_adv20": 1.108,
+          "inst_net_val_adv20": 1.842,
+          "ft_consensus_strength": 2.3686,
+          "vol_surge_20d": 0.1573
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false,
+        "main_force_5d_lots": 887.1,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 3,
+        "code": "2451",
+        "name": "創見",
+        "close": 297.5,
+        "adv20_twd": 2654217041.0,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.0584,
+        "factors": {
+          "anti_chase_5d": 0.1876,
+          "main_force_accum_5d_adv20": 1.9303,
+          "inst_net_val_adv20": 2.7504,
+          "ft_consensus_strength": -0.0075,
+          "vol_surge_20d": 0.1573
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "daytrade_suspended": false,
+        "main_force_5d_lots": 13319.54,
+        "main_force_streak_days": 3,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      }
+    ]
+  }
+}
