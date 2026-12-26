@@ -12,11 +12,13 @@
 6. TaiwanCalendar CDN（次級備援）
 7. 內建 2026–2027 TWSE 官方靜態休市表（離線／全網失敗備援）
 8. 未知年份且全數來源失敗時，平日採 fail-open 並於 stderr 輸出警告
+9. 行政院人事行政總處（DGPA）天然災害停止上班及上課公告（僅於步驟 1–8 判定開盤時檢核臺北市停班）
 """
 
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import json
 import os
 import re
@@ -41,10 +43,15 @@ TWSE_RWD_EN_URL = (
 TAIWAN_CALENDAR_CDN_URL = (
     "https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/{year}.json"
 )
+DGPA_NDS_URL = "https://www.dgpa.gov.tw/typh/daily/nds.html"
 
 DEFAULT_HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; twse-trading-calendar/1.0)",
     "Accept": "application/json, text/plain, */*",
+}
+DEFAULT_HTML_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; twse-trading-calendar/1.0)",
+    "Accept": "text/html, application/xhtml+xml, */*",
 }
 
 # Verified against official TWSE RWD ZH holidaySchedule API on 2026-12-25.
@@ -106,6 +113,7 @@ STATIC_TWSE_HOLIDAYS: dict[int, dict[str, str]] = {
 }
 
 JsonFetcher = Callable[[str, float], Any]
+TextFetcher = Callable[[str, float], str]
 
 
 def is_twse_closure_row(name: str, desc: str) -> bool:
@@ -165,6 +173,442 @@ def _default_fetch_json(url: str, timeout: float = 10.0, retries: int = 2) -> An
     if last_exc is not None:
         raise last_exc
     raise RuntimeError(f"Failed to fetch JSON from {url}")
+
+
+def _default_fetch_text(url: str, timeout: float = 10.0, retries: int = 1) -> str:
+    """使用 Python stdlib urllib.request 抓取純文字／HTML（強制 UTF-8 解碼），支援重試。"""
+    last_exc: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=DEFAULT_HTML_HEADERS)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(1.0)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError(f"Failed to fetch text from {url}")
+
+
+_FULLWIDTH_TRANS = str.maketrans("０１２３４５６７８９／－", "0123456789/-")
+
+_SUBAREA_NON_LOCATION_KEYWORDS = (
+    "今天",
+    "今日",
+    "本日",
+    "明天",
+    "明日",
+    "後天",
+    "後日",
+    "停止上班",
+    "停班",
+    "停止辦公",
+    "照常",
+    "正常",
+    "停止上課",
+    "未達",
+    "無停班",
+    "尚未",
+    "備註",
+    "說明",
+    "公告",
+    "全區",
+    "全市",
+)
+
+_DGPA_NEGATION_KEYWORDS = (
+    "照常上班",
+    "正常上班",
+    "照常辦公",
+    "正常辦公",
+    "恢復上班",
+    "未達停止上班",
+    "未達停班",
+    "尚未達停班",
+    "無停班",
+    "不停班",
+    "不停止上班",
+    "未停班",
+    "尚未列入警戒區",
+)
+
+
+def _normalize_fullwidth(text: str) -> str:
+    return text.translate(_FULLWIDTH_TRANS)
+
+
+def _strip_html_text(fragment: str) -> str:
+    cleaned = re.sub(r"<[^<>]+>", "", fragment)
+    cleaned = _normalize_fullwidth(html_lib.unescape(cleaned)).replace("\xa0", " ")
+    cleaned = re.sub(r"[\u200b-\u200d\ufeff]", "", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _normalize_city_name(name: str) -> str:
+    return re.sub(r"\s+", "", name).replace("台", "臺").replace("巿", "市")
+
+
+def _extract_tag_blocks(html_text: str, tag_name: str) -> list[str]:
+    """以線性時間萃取指定 tag 區塊內容，避免未閉合標籤造成 O(N^2) 回溯。"""
+    open_pattern = re.compile(rf"<{tag_name}\b[^<>]*>", flags=re.IGNORECASE)
+    close_pattern = re.compile(rf"</{tag_name}\s*>", flags=re.IGNORECASE)
+    blocks: list[str] = []
+    pos = 0
+    while True:
+        m_open = open_pattern.search(html_text, pos)
+        if not m_open:
+            break
+        m_close = close_pattern.search(html_text, m_open.end())
+        if not m_close:
+            break
+        blocks.append(html_text[m_open.end() : m_close.start()])
+        pos = m_close.end()
+    return blocks
+
+
+def _extract_tag_inner_html_by_class(
+    html_text: str, tag_name: str, class_token: str
+) -> str | None:
+    """以線性時間兩步驟萃取指定 tag 與 class 的內部 HTML，避免巢狀量詞 ReDoS。"""
+    token_lower = class_token.lower()
+    open_pattern = re.compile(rf"<{tag_name}\b([^<>]*)>", flags=re.IGNORECASE)
+    class_attr_pattern = re.compile(
+        r"""(?<![\w-])class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
+        flags=re.IGNORECASE,
+    )
+    close_pattern = re.compile(rf"</{tag_name}\s*>", flags=re.IGNORECASE)
+
+    for m_open in open_pattern.finditer(html_text):
+        attrs = m_open.group(1)
+        m_cls = class_attr_pattern.search(attrs)
+        if not m_cls:
+            continue
+        class_val = m_cls.group(1) or m_cls.group(2) or m_cls.group(3) or ""
+        if token_lower not in class_val.lower().split():
+            continue
+        m_close = close_pattern.search(html_text, m_open.end())
+        if m_close:
+            return html_text[m_open.end() : m_close.start()]
+        return None
+    return None
+
+
+def _extract_dgpa_anchor_date(html_text: str) -> tuple[date | None, str | None]:
+    """萃取 DGPA nds.html 基準日期（優先更新時間，次選 Header_YMD 民國年）。"""
+    unescaped_html = _normalize_fullwidth(html_lib.unescape(html_text))
+    m_update = re.search(
+        r"更新時間[:：]\s*(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?",
+        unescaped_html,
+    )
+    if m_update:
+        try:
+            y, m, d = int(m_update.group(1)), int(m_update.group(2)), int(m_update.group(3))
+            anchor = date(y, m, d)
+            time_part = m_update.group(4)
+            update_str = f"{y:04d}/{m:02d}/{d:02d}" + (f" {time_part}" if time_part else "")
+            return anchor, update_str
+        except ValueError:
+            pass
+
+    header_inner = _extract_tag_inner_html_by_class(html_text, "div", "header_ymd")
+    if header_inner is not None:
+        header_text = _strip_html_text(header_inner)
+        m_roc = re.search(r"(?:民國\s*)?(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", header_text)
+        if m_roc:
+            try:
+                y = int(m_roc.group(1)) + 1911
+                m, d = int(m_roc.group(2)), int(m_roc.group(3))
+                return date(y, m, d), None
+            except ValueError:
+                pass
+
+    return None, None
+
+
+def _is_subarea_or_school_clause(clause: str) -> bool:
+    """判斷是否為單一區域或學校前綴（如「陽明山國小:今天停止上班」），排除時鐘冒號、備註、網址與全市公告。"""
+    m = re.match(r"^([^:：]+)[:：](.*)$", clause)
+    if not m:
+        return False
+    prefix = m.group(1).strip()
+    rest = m.group(2).strip()
+    if re.search(r"\d{1,2}$", prefix) and re.match(r"^\d{2}(?!\d)", rest):
+        return False
+    if _normalize_city_name(prefix) == "臺北市":
+        return False
+    if re.search(r"[。，,；;（(）)「」【】]", prefix):
+        return False
+    if re.search(r"https?", prefix, flags=re.IGNORECASE):
+        return False
+    if any(k in prefix for k in _SUBAREA_NON_LOCATION_KEYWORDS):
+        return False
+    return True
+
+
+def _resolve_dgpa_clause_date(clause: str, page_date: date) -> date | None:
+    """將單筆 DGPA 條文解析為對應西元日期。"""
+    m_ymd = re.search(r"(?<!\d)(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?!\d)", clause)
+    if m_ymd:
+        try:
+            return date(int(m_ymd.group(1)), int(m_ymd.group(2)), int(m_ymd.group(3)))
+        except ValueError:
+            return None
+
+    m_ymd_zh = re.search(r"(?<!\d)(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", clause)
+    if m_ymd_zh:
+        try:
+            return date(int(m_ymd_zh.group(1)), int(m_ymd_zh.group(2)), int(m_ymd_zh.group(3)))
+        except ValueError:
+            return None
+
+    m_roc = re.search(r"(?:民國\s*)?(?<!\d)(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", clause)
+    if m_roc:
+        try:
+            return date(int(m_roc.group(1)) + 1911, int(m_roc.group(2)), int(m_roc.group(3)))
+        except ValueError:
+            return None
+
+    m_roc_slash = re.search(r"(?<![\d/])(\d{2,3})/(\d{1,2})/(\d{1,2})(?![\d/])", clause)
+    if m_roc_slash:
+        roc_year = int(m_roc_slash.group(1))
+        if 100 <= roc_year <= 299:
+            try:
+                return date(roc_year + 1911, int(m_roc_slash.group(2)), int(m_roc_slash.group(3)))
+            except ValueError:
+                return None
+
+    m_md = re.search(r"(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*日", clause)
+    if not m_md:
+        m_md = re.search(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/])", clause)
+    if m_md:
+        month, day = int(m_md.group(1)), int(m_md.group(2))
+        year = page_date.year
+        if page_date.month == 12 and month == 1:
+            year += 1
+        elif page_date.month == 1 and month == 12:
+            year -= 1
+        try:
+            return date(year, month, day)
+        except ValueError:
+            return None
+
+    if (
+        "後天" in clause
+        or "後日" in clause
+        or re.search(r"後\s*[（(]\s*\d{1,2}\s*[）)]\s*日", clause)
+    ):
+        return page_date + timedelta(days=2)
+    if (
+        "明天" in clause
+        or "明日" in clause
+        or re.search(r"明\s*[（(]\s*\d{1,2}\s*[）)]\s*日", clause)
+    ):
+        return page_date + timedelta(days=1)
+    if (
+        "今天" in clause
+        or "今日" in clause
+        or "本日" in clause
+        or re.search(r"今\s*[（(]\s*\d{1,2}\s*[）)]\s*日", clause)
+    ):
+        return page_date
+    return page_date
+
+
+def _is_twse_closing_dgpa_subclause(sub_clause: str) -> bool:
+    if any(k in sub_clause for k in _DGPA_NEGATION_KEYWORDS):
+        return False
+    if not any(k in sub_clause for k in ("停止上班", "停班", "停止辦公")):
+        return False
+    if any(k in sub_clause for k in ("下午", "晚上", "晚間", "夜間", "中午")):
+        return False
+
+    m_time = re.search(r"(?<!\d)(\d{1,2})[:：](\d{2})\s*(?:起|開始)", sub_clause)
+    if not m_time:
+        m_time = re.search(
+            r"(?<!\d)(\d{1,2})\s*[時點]\s*(?:\d{1,2}\s*分\s*)?(?:起|開始)", sub_clause
+        )
+    if m_time and int(m_time.group(1)) >= 12:
+        return False
+
+    return True
+
+
+def _is_twse_closing_dgpa_clause(clause: str) -> bool:
+    """依 TWSE《天然災害侵襲處理措施》第1條第(1)–(3)項判定條文是否導致全日休市。"""
+    sub_clauses = [part.strip() for part in re.split(r"[，,；;。]", clause) if part.strip()]
+    return any(_is_twse_closing_dgpa_subclause(sub) for sub in sub_clauses)
+
+
+def parse_dgpa_taipei_work_suspension(html_text: str, target_date: str) -> dict[str, Any]:
+    """解析人事行政總處 nds.html，判斷目標日期臺北市是否達台股休市標準。"""
+    target_dt = date.fromisoformat(str(target_date).strip())
+    page_date, update_time = _extract_dgpa_anchor_date(html_text or "")
+    if page_date is None:
+        return {
+            "ok": False,
+            "is_closed": False,
+            "page_date": None,
+            "update_time": None,
+            "matched_clause": "",
+            "taipei_clauses": [],
+            "reason": "無法解析人事行政總處頁面日期",
+        }
+
+    tbody_html = _extract_tag_inner_html_by_class(html_text or "", "tbody", "table_body")
+    if tbody_html is None:
+        return {
+            "ok": False,
+            "is_closed": False,
+            "page_date": page_date.isoformat(),
+            "update_time": update_time,
+            "matched_clause": "",
+            "taipei_clauses": [],
+            "reason": "無法解析人事行政總處停班停課表格（缺少 Table_Body）",
+        }
+
+    taipei_status_html: str | None = None
+    for row_html in _extract_tag_blocks(tbody_html, "tr"):
+        cells = _extract_tag_blocks(row_html, "td")
+        if len(cells) < 2:
+            continue
+        city_name = _normalize_city_name(_strip_html_text(cells[0]))
+        if city_name == "臺北市":
+            taipei_status_html = cells[1]
+            break
+
+    if taipei_status_html is None:
+        if "無停班停課訊息" in _strip_html_text(tbody_html):
+            return {
+                "ok": True,
+                "is_closed": False,
+                "page_date": page_date.isoformat(),
+                "update_time": update_time,
+                "matched_clause": "",
+                "taipei_clauses": [],
+                "reason": "人事行政總處公告無停班停課訊息",
+            }
+        return {
+            "ok": True,
+            "is_closed": False,
+            "page_date": page_date.isoformat(),
+            "update_time": update_time,
+            "matched_clause": "",
+            "taipei_clauses": [],
+            "reason": "人事行政總處公告未列臺北市停班停課訊息",
+        }
+
+    raw_segments = re.split(
+        r"(?:<br\b[^<>]*>|</p>|</div>|</li>|\r?\n)",
+        taipei_status_html,
+        flags=re.IGNORECASE,
+    )
+    taipei_clauses = [text for seg in raw_segments if (text := _strip_html_text(seg))]
+
+    for clause in taipei_clauses:
+        if _is_subarea_or_school_clause(clause):
+            continue
+        clause_date = _resolve_dgpa_clause_date(clause, page_date)
+        if clause_date != target_dt:
+            continue
+        if _is_twse_closing_dgpa_clause(clause):
+            return {
+                "ok": True,
+                "is_closed": True,
+                "page_date": page_date.isoformat(),
+                "update_time": update_time,
+                "matched_clause": clause,
+                "taipei_clauses": taipei_clauses,
+                "reason": f"天然災害停止上班（臺北市：{clause}）",
+            }
+
+    return {
+        "ok": True,
+        "is_closed": False,
+        "page_date": page_date.isoformat(),
+        "update_time": update_time,
+        "matched_clause": "",
+        "taipei_clauses": taipei_clauses,
+        "reason": "臺北市未達天然災害全日或上午停班標準",
+    }
+
+
+def _is_dgpa_enabled(enable_dgpa: bool | None = None) -> bool:
+    if enable_dgpa is not None:
+        return bool(enable_dgpa)
+    raw = os.getenv("TWSE_ENABLE_DGPA_CHECK", "true").strip().lower()
+    return raw not in ("false", "0", "no", "off")
+
+
+def _resolve_today(today: date | str | None = None) -> date:
+    if today is None:
+        return datetime.now(TAIPEI_TZ).date()
+    if isinstance(today, datetime):
+        return today.date()
+    if isinstance(today, date):
+        return today
+    return date.fromisoformat(str(today).strip())
+
+
+def _apply_dgpa_check(
+    base_result: dict[str, Any],
+    *,
+    resolved_date: str,
+    dt: date,
+    weekday: int,
+    dgpa_fetcher: TextFetcher | None,
+    enable_dgpa: bool | None,
+    today: date | str | None,
+) -> dict[str, Any]:
+    if not base_result.get("is_trading_day", False):
+        return base_result
+    if enable_dgpa is False:
+        return base_result
+
+    if dgpa_fetcher is None:
+        if not _is_dgpa_enabled(enable_dgpa):
+            return base_result
+        taipei_today = _resolve_today(today)
+        if not (taipei_today <= dt <= taipei_today + timedelta(days=1)):
+            return base_result
+        text_fetch_fn: TextFetcher = _default_fetch_text
+    else:
+        text_fetch_fn = dgpa_fetcher
+
+    try:
+        html_text = text_fetch_fn(DGPA_NDS_URL, 10.0)
+        parsed = parse_dgpa_taipei_work_suspension(html_text, resolved_date)
+    except Exception as exc:
+        print(
+            f"⚠️ [trading_calendar] 無法取得人事行政總處停班停課資訊（{exc}），"
+            f"維持既有開盤判定（fail-open）。",
+            file=sys.stderr,
+        )
+        return base_result
+
+    if not parsed["ok"]:
+        print(
+            f"⚠️ [trading_calendar] 人事行政總處停班停課頁面解析失敗（{parsed['reason']}），"
+            f"維持既有開盤判定（fail-open）。",
+            file=sys.stderr,
+        )
+        return base_result
+
+    if parsed["is_closed"]:
+        matched = parsed["matched_clause"].rstrip("。")
+        return _build_result(
+            target_date=resolved_date,
+            weekday=weekday,
+            is_weekend=False,
+            is_holiday=True,
+            is_trading_day=False,
+            holiday_name="天然災害停止上班（臺北市）",
+            reason=f"臨時休市（人事行政總處公告臺北市：{matched}）",
+            source="dgpa_nds",
+        )
+
+    return base_result
 
 
 def _fetch_twse_rwd_zh(year: int, fetcher: JsonFetcher) -> dict[str, str] | None:
@@ -265,6 +709,9 @@ def check_twse_trading_day(
     extra_closed_dates: set[str] | None = None,
     known_holidays: set[str] | None = None,
     fetcher: JsonFetcher | None = None,
+    dgpa_fetcher: TextFetcher | None = None,
+    enable_dgpa: bool | None = None,
+    today: date | str | None = None,
 ) -> dict[str, Any]:
     """檢查目標日期是否為台灣證券交易所（TWSE）開盤交易日。"""
     if target_date is None or not str(target_date).strip():
@@ -324,6 +771,7 @@ def check_twse_trading_day(
             source="known_holidays",
         )
 
+    base_result: dict[str, Any] | None = None
     fetch_fn: JsonFetcher = fetcher if fetcher is not None else _default_fetch_json
     live_sources: list[tuple[str, Callable[[int, JsonFetcher], dict[str, str] | None]]] = [
         ("twse_rwd_zh", _fetch_twse_rwd_zh),
@@ -349,7 +797,7 @@ def check_twse_trading_day(
                 reason=f"台股休市（{holiday_name}）",
                 source=source_name,
             )
-        return _build_result(
+        base_result = _build_result(
             target_date=resolved_date,
             weekday=weekday,
             is_weekend=False,
@@ -359,8 +807,9 @@ def check_twse_trading_day(
             reason="正常交易日",
             source=source_name,
         )
+        break
 
-    if year in STATIC_TWSE_HOLIDAYS:
+    if base_result is None and year in STATIC_TWSE_HOLIDAYS:
         static_map = STATIC_TWSE_HOLIDAYS[year]
         if resolved_date in static_map:
             holiday_name = static_map[resolved_date]
@@ -374,7 +823,7 @@ def check_twse_trading_day(
                 reason=f"台股休市（{holiday_name}）",
                 source="static_fallback",
             )
-        return _build_result(
+        base_result = _build_result(
             target_date=resolved_date,
             weekday=weekday,
             is_weekend=False,
@@ -385,20 +834,31 @@ def check_twse_trading_day(
             source="static_fallback",
         )
 
-    print(
-        f"⚠️ [trading_calendar] 無法取得 {year} 年台股休市行事曆（所有來源均失敗），"
-        f"對平日 {resolved_date} 採 fail-open 放行。",
-        file=sys.stderr,
-    )
-    return _build_result(
-        target_date=resolved_date,
+    if base_result is None:
+        print(
+            f"⚠️ [trading_calendar] 無法取得 {year} 年台股休市行事曆（所有來源均失敗），"
+            f"對平日 {resolved_date} 採 fail-open 放行。",
+            file=sys.stderr,
+        )
+        base_result = _build_result(
+            target_date=resolved_date,
+            weekday=weekday,
+            is_weekend=False,
+            is_holiday=False,
+            is_trading_day=True,
+            holiday_name="",
+            reason="無法取得休市行事曆，採預設放行（fail-open）",
+            source="fallback_fail_open",
+        )
+
+    return _apply_dgpa_check(
+        base_result,
+        resolved_date=resolved_date,
+        dt=dt,
         weekday=weekday,
-        is_weekend=False,
-        is_holiday=False,
-        is_trading_day=True,
-        holiday_name="",
-        reason="無法取得休市行事曆，採預設放行（fail-open）",
-        source="fallback_fail_open",
+        dgpa_fetcher=dgpa_fetcher,
+        enable_dgpa=enable_dgpa,
+        today=today,
     )
 
 
@@ -408,6 +868,9 @@ def check_twse_trading_week(
     extra_closed_dates: set[str] | None = None,
     known_holidays: set[str] | None = None,
     fetcher: JsonFetcher | None = None,
+    dgpa_fetcher: TextFetcher | None = None,
+    enable_dgpa: bool | None = None,
+    today: date | str | None = None,
 ) -> dict[str, Any]:
     """檢查目標週（週一至週五共 5 個工作日）是否至少有 1 個 TWSE 交易日。
 
@@ -415,12 +878,12 @@ def check_twse_trading_week(
     - 部分休市週（如 2026-W52 週五 12/25 行憲紀念日休市，週一至週四開盤）→ has_trading_day=True，照常執行。
     - 全週休市週（如農曆春節 5 個工作日全數休市）→ has_trading_day=False，略過執行。
     """
+    taipei_today = _resolve_today(today)
     if week_end_date is not None and str(week_end_date).strip():
         anchor = date.fromisoformat(str(week_end_date).strip())
     else:
-        today = datetime.now(TAIPEI_TZ).date()
-        offset = (today.weekday() - 4) % 7
-        anchor = today - timedelta(days=offset)
+        offset = (taipei_today.weekday() - 4) % 7
+        anchor = taipei_today - timedelta(days=offset)
 
     monday = anchor - timedelta(days=anchor.weekday())
     week_dates = [(monday + timedelta(days=i)).isoformat() for i in range(5)]
@@ -442,16 +905,49 @@ def check_twse_trading_week(
             raise val
         return val
 
+    # Per-call DGPA cache so DGPA nds.html is fetched at most once across Mon–Fri
+    dgpa_enabled = _is_dgpa_enabled(enable_dgpa)
+    base_dgpa_fetcher = dgpa_fetcher if dgpa_fetcher is not None else _default_fetch_text
+    dgpa_cache: dict[str, tuple[bool, Any]] = {}
+
+    def cached_dgpa_fetcher(url: str, timeout: float) -> str:
+        if url not in dgpa_cache:
+            try:
+                dgpa_cache[url] = (True, base_dgpa_fetcher(url, timeout))
+            except Exception as exc:
+                dgpa_cache[url] = (False, exc)
+        ok, val = dgpa_cache[url]
+        if not ok:
+            raise val
+        return val
+
     trading_days: list[str] = []
     closed_days: list[dict[str, Any]] = []
     sources: list[str] = []
 
     for d_str in week_dates:
+        d_dt = date.fromisoformat(d_str)
+        if enable_dgpa is False or (dgpa_fetcher is None and not dgpa_enabled):
+            day_dgpa_fetcher: TextFetcher | None = None
+            day_enable_dgpa: bool | None = False
+        elif dgpa_fetcher is not None:
+            day_dgpa_fetcher = cached_dgpa_fetcher
+            day_enable_dgpa = enable_dgpa
+        elif taipei_today <= d_dt <= taipei_today + timedelta(days=1):
+            day_dgpa_fetcher = cached_dgpa_fetcher
+            day_enable_dgpa = True
+        else:
+            day_dgpa_fetcher = None
+            day_enable_dgpa = False
+
         res = check_twse_trading_day(
             d_str,
             extra_closed_dates=extra_closed_dates,
             known_holidays=known_holidays,
             fetcher=cached_fetcher,
+            dgpa_fetcher=day_dgpa_fetcher,
+            enable_dgpa=day_enable_dgpa,
+            today=taipei_today,
         )
         if res["source"] not in sources:
             sources.append(res["source"])
