@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-31",
+  "premarket_found": false,
+  "is_stale_date": true,
+  "taiex_ret": 0.007775,
+  "max_price_guardrail": 300.0,
+  "audited_count": 0,
+  "items": [],
+  "swing_daytrade_overlap_codes": [],
+  "summary": {
+    "overall": {
+      "total_picks": 0,
+      "verifiable_count": 0,
+      "missing_count": 0,
+      "missing_codes": [],
+      "hit_rate": null,
+      "hit_rate_open_to_close": null,
+      "hit_rate_close_to_close": null,
+      "avg_realized_return": null,
+      "avg_open_to_close_ret": null,
+      "avg_close_to_close_ret": null,
+      "avg_net_ret_est": null,
+      "excess_vs_taiex": null,
+      "verdict_counts": {
+        "觸及": 0,
+        "盤中突破": 0,
+        "收盤站穩": 0,
+        "觸發未守": 0,
+        "失效": 0,
+        "無法確認": 0
+      },
+      "price_cap_violations": []
+    },
+    "swing": {
+      "total_picks": 0,
+      "verifiable_count": 0,
+      "missing_count": 0,
+      "missing_codes": [],
+      "hit_rate": null,
+      "hit_rate_open_to_close": null,
+      "hit_rate_close_to_close": null,
+      "avg_realized_return": null,
+      "avg_open_to_close_ret": null,
+      "avg_close_to_close_ret": null,
+      "avg_net_ret_est": null,
+      "excess_vs_taiex": null,
+      "verdict_counts": {
+        "觸及": 0,
+        "盤中突破": 0,
+        "收盤站穩": 0,
+        "觸發未守": 0,
+        "失效": 0,
+        "無法確認": 0
+      },
+      "price_cap_violations": []
+    },
+    "daytrade": {
+      "total_picks": 0,
+      "verifiable_count": 0,
+      "missing_count": 0,
+      "missing_codes": [],
+      "hit_rate": null,
+      "hit_rate_open_to_close": null,
+      "hit_rate_close_to_close": null,
+      "avg_realized_return": null,
+      "avg_open_to_close_ret": null,
+      "avg_close_to_close_ret": null,
+      "avg_net_ret_est": null,
+      "excess_vs_taiex": null,
+      "verdict_counts": {
+        "觸及": 0,
+        "盤中突破": 0,
+        "收盤站穩": 0,
+        "觸發未守": 0,
+        "失效": 0,
+        "無法確認": 0
+      },
+      "price_cap_violations": []
+    },
+    "broker": {
+      "total_picks": 0,
+      "verifiable_count": 0,
+      "missing_count": 0,
+      "missing_codes": [],
+      "hit_rate": null,
+      "hit_rate_open_to_close": null,
+      "hit_rate_close_to_close": null,
+      "avg_realized_return": null,
+      "avg_open_to_close_ret": null,
+      "avg_close_to_close_ret": null,
+      "avg_net_ret_est": null,
+      "excess_vs_taiex": null,
+      "verdict_counts": {
+        "觸及": 0,
+        "盤中突破": 0,
+        "收盤站穩": 0,
+        "觸發未守": 0,
+        "失效": 0,
+        "無法確認": 0
+      },
+      "price_cap_violations": []
+    }
+  },
+  "swing_audit": [],
+  "daytrade_audit": [],
+  "broker_audit": []
+}
