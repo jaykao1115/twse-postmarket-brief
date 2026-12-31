@@ -982,6 +982,49 @@ def check_twse_trading_week(
     }
 
 
+def resolve_previous_twse_trading_day(
+    ref_date: str | date | None = None,
+    *,
+    check_fn: Callable[[str], dict[str, Any]] | None = None,
+    max_lookback_days: int = 15,
+) -> str:
+    """回推指定日期（不含當日）之前最近一個台股開盤交易日（YYYY-MM-DD）。"""
+    if ref_date is None:
+        base = datetime.now(TAIPEI_TZ).date()
+    elif isinstance(ref_date, datetime):
+        base = ref_date.date()
+    elif isinstance(ref_date, date):
+        base = ref_date
+    else:
+        base = date.fromisoformat(str(ref_date).strip())
+
+    checker = check_fn or (lambda d_str: check_twse_trading_day(d_str, enable_dgpa=False))
+    for offset in range(1, max(1, max_lookback_days) + 1):
+        candidate = (base - timedelta(days=offset)).isoformat()
+        res = checker(candidate)
+        if res.get("is_trading_day", False):
+            return candidate
+    return (base - timedelta(days=1)).isoformat()
+
+
+def resolve_postmarket_target_date(
+    now_tp: datetime | None = None,
+    explicit_date: str | None = None,
+    *,
+    check_fn: Callable[[str], dict[str, Any]] | None = None,
+    cutoff_hour: int = 14,
+) -> str:
+    """解析盤後檢討目標交易日：若未指定日期且台北時間尚未過 14:00（跨午夜延遲），自動回退至前一交易日。"""
+    if explicit_date is not None and str(explicit_date).strip():
+        return date.fromisoformat(str(explicit_date).strip()).isoformat()
+    dt = now_tp if now_tp is not None else datetime.now(TAIPEI_TZ)
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(TAIPEI_TZ)
+    if dt.hour < cutoff_hour:
+        return resolve_previous_twse_trading_day(dt.date(), check_fn=check_fn)
+    return dt.strftime("%Y-%m-%d")
+
+
 def _write_github_output(outputs: dict[str, str]) -> None:
     gh_output = os.getenv("GITHUB_OUTPUT", "").strip()
     if not gh_output:
@@ -1000,6 +1043,11 @@ def main(argv: list[str] | None = None) -> int:
         help="目標日期（YYYY-MM-DD，預設為 Asia/Taipei 今日）",
     )
     parser.add_argument(
+        "--resolve-postmarket-date",
+        action="store_true",
+        help="解析盤後目標交易日（若未傳 --date 且台北時間 < 14:00 則自動回退至前一交易日）並輸出 YYYY-MM-DD",
+    )
+    parser.add_argument(
         "--week-end",
         default=None,
         help="檢查目標週（週一至週五）是否至少有 1 個交易日（傳入 YYYY-MM-DD 或 'auto' 代表最近週五）",
@@ -1010,6 +1058,11 @@ def main(argv: list[str] | None = None) -> int:
         help="將檢核結果寫入 $GITHUB_OUTPUT",
     )
     args = parser.parse_args(argv)
+
+    if args.resolve_postmarket_date:
+        resolved = resolve_postmarket_target_date(explicit_date=args.date)
+        print(resolved)
+        return 0
 
     if args.week_end is not None:
         week_arg = None if args.week_end.strip().lower() in ("", "auto") else args.week_end

@@ -225,11 +225,13 @@ def test_main_force_bypasses_trading_day_gate(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(main_mod, "check_twse_trading_day", check_mock)
 
     sentinel = RuntimeError("REACHED_PIPELINE")
-    monkeypatch.setattr(main_mod, "load_today_premarket_brief", MagicMock(side_effect=sentinel))
+    load_mock = MagicMock(side_effect=sentinel)
+    monkeypatch.setattr(main_mod, "load_today_premarket_brief", load_mock)
     monkeypatch.setattr(sys, "argv", ["src.main", "--date", "2026-12-25", "--force", "--dry-run"])
 
-    with pytest.raises(RuntimeError, match="REACHED_PIPELINE"):
-        main_mod.main()
+    rc = main_mod.main()
+    assert rc == 1  # caught sentinel RuntimeError inside pipeline try/except
+    assert load_mock.call_count == 1
     assert check_mock.call_count == 0
 
 

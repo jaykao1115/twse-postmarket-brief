@@ -150,6 +150,9 @@ def build_review_prompt(
     )
 
 
+GEMINI_HTTP_TIMEOUT_SECONDS = 120
+
+
 def _call_gemini_once(
     api_key: str,
     model_name: str,
@@ -181,7 +184,7 @@ def _call_gemini_once(
         method="POST",
     )
     ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=240, context=ctx) as resp:
+    with urllib.request.urlopen(req, timeout=GEMINI_HTTP_TIMEOUT_SECONDS, context=ctx) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 

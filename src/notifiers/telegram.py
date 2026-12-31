@@ -99,3 +99,45 @@ def send_telegram_review(
         return {"sent": False, "reason": f"Telegram HTTP {exc.code}: {err[:300]}"}
     except Exception as exc:
         return {"sent": False, "reason": str(exc)}
+
+
+def send_telegram_error_alert(
+    settings: Settings,
+    target_date: str,
+    stage: str,
+    reason: str,
+    run_url: str = "",
+) -> dict[str, Any]:
+    """當盤後排程失敗或資料過期中止時發送簡短錯誤通知至 Telegram，避免靜默漏發。"""
+    if not settings.telegram_bot_token or not settings.telegram_chat_id:
+        return {"sent": False, "reason": "未設定 TELEGRAM_BOT_TOKEN 或 TELEGRAM_CHAT_ID，略過失敗告警"}
+
+    lines = [
+        f"⚠️ 台股盤後簡報檢討排程失敗（{target_date}）",
+        f"失敗階段：{stage}",
+        f"錯誤摘要：{reason.strip()[:800]}",
+    ]
+    if run_url:
+        lines.append(f"執行紀錄：{run_url}")
+    lines.append("請檢查 GitHub Actions Log 或手動補跑 workflow_dispatch。")
+    alert_text = "\n".join(lines)[:4000]
+
+    base = f"https://api.telegram.org/bot{settings.telegram_bot_token}"
+    try:
+        msg_res = _post_json(
+            f"{base}/sendMessage",
+            {
+                "chat_id": settings.telegram_chat_id,
+                "text": alert_text,
+                "disable_web_page_preview": True,
+            },
+        )
+        return {
+            "sent": bool(msg_res.get("ok")),
+            "message_id": msg_res.get("result", {}).get("message_id"),
+        }
+    except urllib.error.HTTPError as exc:
+        err = exc.read().decode("utf-8", errors="replace")
+        return {"sent": False, "reason": f"Telegram HTTP {exc.code}: {err[:300]}"}
+    except Exception as exc:
+        return {"sent": False, "reason": str(exc)}

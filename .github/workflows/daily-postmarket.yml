@@ -2,13 +2,13 @@ name: Daily TWSE Post-Market Review (17:45 TST)
 
 on:
   schedule:
-    # 備援排程：避開 10:00 UTC 整點塞車尖峰（UTC 週一～週五 09:41 = 台灣時間 17:41 TST，約 17:45 送達）
-    # 若已透過 Cloudflare Worker / cron-job.org 呼叫 workflow_dispatch 準點產出，此備援排程會自動略過不重複推播
-    - cron: '41 9 * * 1-5'
+    # 備援排程（比 Cloudflare Worker 09:41 UTC 晚 6 分鐘，避開整點塞車且由去重守衛防重複）
+    # UTC 週一～週五 09:47 = 台灣時間 17:47 TST
+    - cron: '47 9 * * 1-5'
   workflow_dispatch:
     inputs:
       target_date:
-        description: '指定日期 (YYYY-MM-DD，留空為台北今日)'
+        description: '指定日期 (YYYY-MM-DD，留空為台北今日；跨午夜延遲自動回退前一交易日)'
         required: false
         default: ''
       dry_run:
@@ -19,13 +19,21 @@ on:
         description: 'Sample 驗證模式（不呼叫 Gemini API）'
         type: boolean
         default: false
+      skip_if_exists:
+        description: '若該交易日有效盤後歸檔已存在則略過（供外部排程防重複）'
+        type: boolean
+        default: false
       force_run:
-        description: '強制執行（略過台股開盤日檢核）'
+        description: '強制執行（略過開盤日、去重與過期中止檢核）'
         type: boolean
         default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: postmarket-review-main
+  cancel-in-progress: false
 
 jobs:
   run-postmarket-review:
@@ -48,13 +56,66 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check if today's review already delivered (schedule dedup guard)
+      - name: Resolve target date & check dedup guard (is_stale_date aware)
         id: dedup
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_DATE_INPUT: ${{ github.event.inputs.target_date }}
+          SKIP_IF_EXISTS_INPUT: ${{ github.event.inputs.skip_if_exists }}
+          FORCE_RUN_INPUT: ${{ github.event.inputs.force_run }}
+          SAMPLE_MODE_INPUT: ${{ github.event.inputs.sample_mode }}
         run: |
-          TODAY=$(date +%Y-%m-%d)
-          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "reports/${TODAY}/twse_close_facts_${TODAY}.json" ]; then
+          if [ -n "$TARGET_DATE_INPUT" ]; then
+            TARGET_DATE=$(python3 -m src.collectors.trading_calendar --resolve-postmarket-date --date "$TARGET_DATE_INPUT")
+          else
+            TARGET_DATE=$(python3 -m src.collectors.trading_calendar --resolve-postmarket-date)
+          fi
+          echo "target_date=${TARGET_DATE}" >> "$GITHUB_OUTPUT"
+          echo "解析目標交易日：${TARGET_DATE}"
+
+          if [ "$FORCE_RUN_INPUT" = "true" ] || [ "$SAMPLE_MODE_INPUT" = "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" != "schedule" ] && [ "$SKIP_IF_EXISTS_INPUT" != "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git fetch origin main --depth=1 2>/dev/null || true
+          HAS_VALID_ARCHIVE=$(python3 - "$TARGET_DATE" << 'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+
+          target_date = sys.argv[1]
+          rel = f"reports/{target_date}/twse_close_facts_{target_date}.json"
+          raw = None
+          try:
+              raw = subprocess.check_output(
+                  ["git", "show", f"origin/main:{rel}"],
+                  stderr=subprocess.DEVNULL,
+                  text=True,
+              )
+          except Exception:
+              p = Path(rel)
+              if p.exists():
+                  raw = p.read_text(encoding="utf-8")
+
+          if not raw:
+              print("false")
+              raise SystemExit(0)
+          try:
+              data = json.loads(raw)
+          except Exception:
+              print("false")
+              raise SystemExit(0)
+          # 僅當 is_stale_date 明確為 False 時才視為有效歸檔，避免過期資料汙染去重守衛
+          print("true" if isinstance(data, dict) and data.get("is_stale_date") is False else "false")
+          PY
+          )
+          if [ "$HAS_VALID_ARCHIVE" = "true" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "今日 (${TODAY}) 盤後檢討已由準點排程產出並歸檔，略過 GitHub 備援 schedule 以避免重複推播。"
+            echo "目標日 (${TARGET_DATE}) 有效盤後檢討（is_stale_date=false）已歸檔，自動略過重複執行與推播。"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -63,7 +124,7 @@ jobs:
         id: trading_day
         if: steps.dedup.outputs.skip != 'true'
         env:
-          TARGET_DATE_INPUT: ${{ github.event.inputs.target_date }}
+          TARGET_DATE: ${{ steps.dedup.outputs.target_date }}
           FORCE_RUN_INPUT: ${{ github.event.inputs.force_run }}
           SAMPLE_MODE_INPUT: ${{ github.event.inputs.sample_mode }}
         run: |
@@ -74,8 +135,7 @@ jobs:
             echo "已啟用 force_run 或 sample_mode，略過台股開盤日檢核。"
             exit 0
           fi
-          CHECK_DATE="${TARGET_DATE_INPUT:-$(date +%Y-%m-%d)}"
-          RESULT_JSON=$(python3 -m src.collectors.trading_calendar --date "$CHECK_DATE" --github-output)
+          RESULT_JSON=$(python3 -m src.collectors.trading_calendar --date "$TARGET_DATE" --github-output)
           IS_TRADING=$(python3 -c 'import json, sys; print("true" if json.loads(sys.argv[1]).get("is_trading_day") else "false")' "$RESULT_JSON")
           if [ "$IS_TRADING" = "true" ]; then
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -104,11 +164,10 @@ jobs:
 
       - name: Run Post-Market Review pipeline
         if: steps.dedup.outputs.skip != 'true' && steps.trading_day.outputs.skip != 'true'
+        env:
+          TARGET_DATE: ${{ steps.dedup.outputs.target_date }}
         run: |
-          ARGS=""
-          if [ -n "${{ github.event.inputs.target_date }}" ]; then
-            ARGS="$ARGS --date ${{ github.event.inputs.target_date }}"
-          fi
+          ARGS="--date ${TARGET_DATE}"
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             ARGS="$ARGS --dry-run"
           fi
@@ -135,6 +194,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add reports/
           if ! git diff --cached --quiet; then
-            git commit -m "chore(postmarket): archive daily review $(date +%Y-%m-%d)"
+            git commit -m "chore(postmarket): archive daily review ${{ steps.dedup.outputs.target_date }}"
+            git pull --rebase --autostash origin main
             git push
           fi

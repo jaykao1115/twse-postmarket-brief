@@ -2,9 +2,9 @@ name: Weekly TWSE Strategy Review (Sat 05:35 TST)
 
 on:
   schedule:
-    # 備援排程：UTC 週五 21:35 = 台灣時間週六 05:35 TST（台指期週五夜盤 05:00 TST 與美股收盤後）
-    # 若已透過 Cloudflare Worker 呼叫 workflow_dispatch 準點產出，此備援排程會自動略過不重複執行
-    - cron: '35 21 * * 5'
+    # 備援排程（比 Cloudflare Worker 21:35 UTC 晚 6 分鐘，避開同時競態且由去重守衛防重複）
+    # UTC 週五 21:41 = 台灣時間週六 05:41 TST（台指期週五夜盤 05:00 TST 與美股收盤後）
+    - cron: '41 21 * * 5'
   workflow_dispatch:
     inputs:
       week_end_date:
@@ -26,13 +26,21 @@ on:
           - propose
           - shadow
         default: propose
+      skip_if_exists:
+        description: '若本週策略檢討歸檔已存在則略過（供外部排程防重複）'
+        type: boolean
+        default: false
       force_run:
-        description: '強制執行（略過全週休市檢核）'
+        description: '強制執行（略過全週休市與同週去重檢核）'
         type: boolean
         default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: weekly-review-main
+  cancel-in-progress: false
 
 jobs:
   run-weekly-review:
@@ -52,18 +60,30 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Check if this week's review already delivered (schedule dedup guard)
+      - name: Check if this week's review already delivered (dedup guard)
         id: dedup
         env:
           EVENT_NAME: ${{ github.event_name }}
           WEEK_END_INPUT: ${{ github.event.inputs.week_end_date }}
           DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+          SKIP_IF_EXISTS_INPUT: ${{ github.event.inputs.skip_if_exists }}
+          FORCE_RUN_INPUT: ${{ github.event.inputs.force_run }}
         run: |
           WEEK_ID=$(python3 -c "import sys; from src.quant.weekly_optimizer import resolve_week_window; print(resolve_week_window(sys.argv[1] or None)[0])" "$WEEK_END_INPUT")
           echo "week_id=${WEEK_ID}" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT_NAME" = "schedule" ] && [ "$DRY_RUN_INPUT" != "true" ] && [ -f "reports/weekly/${WEEK_ID}/weekly_review_${WEEK_ID}.json" ]; then
+          if [ "$FORCE_RUN_INPUT" = "true" ] || [ "$DRY_RUN_INPUT" = "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" != "schedule" ] && [ "$SKIP_IF_EXISTS_INPUT" != "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch origin main --depth=1 2>/dev/null || true
+          REL="reports/weekly/${WEEK_ID}/weekly_review_${WEEK_ID}.json"
+          if git cat-file -e "origin/main:${REL}" 2>/dev/null || [ -f "${REL}" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "本週 (${WEEK_ID}) 策略檢討已由準點排程產出並歸檔，略過 GitHub 備援 schedule。"
+            echo "本週 (${WEEK_ID}) 策略檢討已歸檔（${REL}），略過重複執行。"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -137,5 +157,6 @@ jobs:
           git add reports/weekly/
           if ! git diff --cached --quiet; then
             git commit -m "chore(weekly): archive strategy review ${{ steps.dedup.outputs.week_id }}"
+            git pull --rebase --autostash origin main
             git push
           fi
