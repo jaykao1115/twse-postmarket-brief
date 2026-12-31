@@ -82,21 +82,32 @@ jobs:
             exit 0
           fi
 
-          git fetch origin main --depth=1 2>/dev/null || true
+          git fetch origin +refs/heads/main:refs/remotes/origin/main --depth=1 2>/dev/null || true
           HAS_VALID_ARCHIVE=$(python3 - "$TARGET_DATE" << 'PY'
           import json, subprocess, sys
           from pathlib import Path
 
           target_date = sys.argv[1]
           rel = f"reports/{target_date}/twse_close_facts_{target_date}.json"
-          raw = None
-          try:
-              raw = subprocess.check_output(
-                  ["git", "show", f"origin/main:{rel}"],
+          has_origin_main = (
+              subprocess.run(
+                  ["git", "rev-parse", "--verify", "origin/main"],
+                  stdout=subprocess.DEVNULL,
                   stderr=subprocess.DEVNULL,
-                  text=True,
-              )
-          except Exception:
+              ).returncode
+              == 0
+          )
+          raw = None
+          if has_origin_main:
+              try:
+                  raw = subprocess.check_output(
+                      ["git", "show", f"origin/main:{rel}"],
+                      stderr=subprocess.DEVNULL,
+                      text=True,
+                  )
+              except Exception:
+                  raw = None
+          else:
               p = Path(rel)
               if p.exists():
                   raw = p.read_text(encoding="utf-8")
@@ -109,13 +120,34 @@ jobs:
           except Exception:
               print("false")
               raise SystemExit(0)
-          # 僅當 is_stale_date 明確為 False 時才視為有效歸檔，避免過期資料汙染去重守衛
-          print("true" if isinstance(data, dict) and data.get("is_stale_date") is False else "false")
+          if not isinstance(data, dict):
+              print("false")
+              raise SystemExit(0)
+
+          # 核心收盤價來源（twse_fmtqik / twse_mi_index）新鮮即視為有效歸檔；
+          # 17:41～19:35 執行時 twse_mi_margn / twse_twtb4u 尚未更新屬正常現象。
+          primary_sources = ("twse_fmtqik", "twse_mi_index")
+          stale_sources = data.get("stale_sources") or []
+          if isinstance(stale_sources, list) and any(s in primary_sources for s in stale_sources):
+              print("false")
+              raise SystemExit(0)
+
+          primary_flags = []
+          for name in primary_sources:
+              sub = data.get(name)
+              if isinstance(sub, dict) and isinstance(sub.get("is_stale_date"), bool):
+                  primary_flags.append(sub["is_stale_date"])
+
+          if primary_flags:
+              ok = all(flag is False for flag in primary_flags)
+          else:
+              ok = data.get("is_stale_date") is False
+          print("true" if ok else "false")
           PY
           )
           if [ "$HAS_VALID_ARCHIVE" = "true" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "目標日 (${TARGET_DATE}) 有效盤後檢討（is_stale_date=false）已歸檔，自動略過重複執行與推播。"
+            echo "目標日 (${TARGET_DATE}) 有效盤後檢討（核心收盤來源新鮮）已歸檔，自動略過重複執行與推播。"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi

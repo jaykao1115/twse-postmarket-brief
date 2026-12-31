@@ -1092,12 +1092,11 @@ def collect_all_postmarket_facts(target_date: str, watchlist_codes: set[str]) ->
         "twse_twtb4u": twtb4u,
         "tpex_close": tpex,
     }
-    primary_sources = {"twse_fmtqik", "twse_mi_index"}
     stale_sources = [
         name for name, obj in source_map.items()
         if isinstance(obj, dict)
         and obj.get("is_stale_date") is True
-        and (obj.get("data_date") is not None or name in primary_sources)
+        and (obj.get("data_date") is not None or name in PRIMARY_CLOSE_SOURCES)
     ]
 
     return {
@@ -1125,3 +1124,64 @@ def collect_all_postmarket_facts(target_date: str, watchlist_codes: set[str]) ->
             "notice_codes": sorted(set(punish_notice.get("notice_codes") or [])),
         },
     }
+
+
+PRIMARY_CLOSE_SOURCES: tuple[str, ...] = ("twse_fmtqik", "twse_mi_index")
+
+
+def has_stale_primary_close_facts(close_facts: dict[str, Any] | None) -> bool:
+    """判定核心收盤價來源（twse_mi_index / twse_fmtqik）是否陳舊。
+
+    盤後 17:41～19:35 TST 執行時，twse_mi_margn（融資融券）與 twse_twtb4u（當沖）
+    往往尚未公布（約 20:00～21:00 TST 後更新），會導致頂層 is_stale_date=True。
+    唯有核心價位來源陳舊（或無明細且頂層明確標記過期）時才應中止歸檔與推播。
+    """
+    if not isinstance(close_facts, dict):
+        return True
+
+    primary_flags: list[bool] = []
+    for name in PRIMARY_CLOSE_SOURCES:
+        sub = close_facts.get(name)
+        if isinstance(sub, dict) and isinstance(sub.get("is_stale_date"), bool):
+            flag = sub["is_stale_date"]
+            if flag is True:
+                return True
+            primary_flags.append(flag)
+
+    stale_sources = close_facts.get("stale_sources") or []
+    if isinstance(stale_sources, list) and any(
+        src in PRIMARY_CLOSE_SOURCES for src in stale_sources
+    ):
+        return True
+
+    if (
+        close_facts.get("is_stale_date") is True
+        and not stale_sources
+        and not primary_flags
+    ):
+        return True
+
+    return False
+
+
+def is_valid_postmarket_close_facts(close_facts: dict[str, Any] | None) -> bool:
+    """判定盤後收盤事實檔是否可視為有效歸檔（與 daily-postmarket.yml 去重守衛一致）。"""
+    if not isinstance(close_facts, dict):
+        return False
+
+    stale_sources = close_facts.get("stale_sources") or []
+    if isinstance(stale_sources, list) and any(
+        src in PRIMARY_CLOSE_SOURCES for src in stale_sources
+    ):
+        return False
+
+    primary_flags: list[bool] = []
+    for name in PRIMARY_CLOSE_SOURCES:
+        sub = close_facts.get(name)
+        if isinstance(sub, dict) and isinstance(sub.get("is_stale_date"), bool):
+            primary_flags.append(sub["is_stale_date"])
+
+    if primary_flags:
+        return all(flag is False for flag in primary_flags)
+
+    return close_facts.get("is_stale_date") is False

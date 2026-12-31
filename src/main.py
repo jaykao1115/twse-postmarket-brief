@@ -14,7 +14,7 @@ from src.collectors.chip_panel import build_chip_history_panel
 from src.collectors.premarket_loader import load_today_premarket_brief
 from src.collectors.sheets_readonly import read_simulation_ledger_readonly
 from src.collectors.trading_calendar import check_twse_trading_day, resolve_postmarket_target_date
-from src.collectors.twse_close import collect_all_postmarket_facts
+from src.collectors.twse_close import collect_all_postmarket_facts, has_stale_primary_close_facts
 from src.config import REPORTS_DIR, SCRATCH_DIR, Settings, load_settings, output_filenames, taipei_now
 from src.notifiers.gdrive import upload_to_gdrive
 from src.notifiers.telegram import send_telegram_error_alert, send_telegram_review
@@ -158,10 +158,10 @@ def main() -> int:
         else:
             close_facts = collect_all_postmarket_facts(target_date, wl_codes)
             market_snapshot = close_facts.pop("_market_snapshot", {})
-            if not args.force and close_facts.get("is_stale_date"):
+            if not args.force and not args.sample and has_stale_primary_close_facts(close_facts):
                 stale_sources = close_facts.get("stale_sources") or []
                 raise RuntimeError(
-                    f"官方收盤資料日期與目標交易日 {target_date} 不符（is_stale_date=true，"
+                    f"官方核心收盤資料日期與目標交易日 {target_date} 不符（is_stale_date=true，"
                     f"stale_sources={stale_sources}），中止歸檔與推播以免汙染去重守衛。"
                 )
 

@@ -986,6 +986,7 @@ def resolve_previous_twse_trading_day(
     ref_date: str | date | None = None,
     *,
     check_fn: Callable[[str], dict[str, Any]] | None = None,
+    fetcher: JsonFetcher | None = None,
     max_lookback_days: int = 15,
 ) -> str:
     """回推指定日期（不含當日）之前最近一個台股開盤交易日（YYYY-MM-DD）。"""
@@ -998,7 +999,31 @@ def resolve_previous_twse_trading_day(
     else:
         base = date.fromisoformat(str(ref_date).strip())
 
-    checker = check_fn or (lambda d_str: check_twse_trading_day(d_str, enable_dgpa=False))
+    if check_fn is not None:
+        checker = check_fn
+    else:
+        # Per-call URL cache so multi-day holiday lookbacks do not repeat TWSE HTTP fetches
+        base_fetcher = fetcher if fetcher is not None else _default_fetch_json
+        url_cache: dict[str, tuple[bool, Any]] = {}
+
+        def cached_fetcher(url: str, timeout: float) -> Any:
+            if url not in url_cache:
+                try:
+                    url_cache[url] = (True, base_fetcher(url, timeout))
+                except Exception as exc:
+                    url_cache[url] = (False, exc)
+            ok, val = url_cache[url]
+            if not ok:
+                raise val
+            return val
+
+        def checker(d_str: str) -> dict[str, Any]:
+            return check_twse_trading_day(
+                d_str,
+                fetcher=cached_fetcher,
+                enable_dgpa=False,
+            )
+
     for offset in range(1, max(1, max_lookback_days) + 1):
         candidate = (base - timedelta(days=offset)).isoformat()
         res = checker(candidate)

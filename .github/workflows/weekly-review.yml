@@ -79,9 +79,16 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git fetch origin main --depth=1 2>/dev/null || true
+          git fetch origin +refs/heads/main:refs/remotes/origin/main --depth=1 2>/dev/null || true
           REL="reports/weekly/${WEEK_ID}/weekly_review_${WEEK_ID}.json"
-          if git cat-file -e "origin/main:${REL}" 2>/dev/null || [ -f "${REL}" ]; then
+          if git rev-parse --verify origin/main >/dev/null 2>&1; then
+            ARCHIVE_EXISTS=$(git cat-file -e "origin/main:${REL}" 2>/dev/null && echo "true" || echo "false")
+          elif [ -f "${REL}" ]; then
+            ARCHIVE_EXISTS="true"
+          else
+            ARCHIVE_EXISTS="false"
+          fi
+          if [ "$ARCHIVE_EXISTS" = "true" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "本週 (${WEEK_ID}) 策略檢討已歸檔（${REL}），略過重複執行。"
           else

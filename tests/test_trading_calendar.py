@@ -647,3 +647,42 @@ def test_dgpa_r3_regression_fixes():
         _make_taipei_dgpa_html("今天上午停止上班、停止上課。下午照常上班、照常上課。"),
         "2026-07-24",
     )["is_closed"] is True
+
+
+def test_resolve_previous_twse_trading_day_reuses_url_cache_across_holiday_lookback():
+    # 1. Successful TWSE response cached across 11-day Lunar New Year lookback (Mon 2026-02-23 -> Wed 2026-02-11)
+    success_calls: list[str] = []
+
+    def counting_success_fetcher(url: str, timeout: float):
+        success_calls.append(url)
+        return {
+            "stat": "ok",
+            "data": [
+                ["2026-02-12", "農曆春節前最後交易日無交易", "市場無交易，僅辦理結算交割作業。"],
+                ["2026-02-13", "農曆春節前最後交易日無交易", "市場無交易，僅辦理結算交割作業。"],
+                ["2026-02-16", "農曆除夕", "放假一日。"],
+                ["2026-02-17", "農曆春節", "放假一日。"],
+                ["2026-02-18", "農曆春節", "放假一日。"],
+                ["2026-02-19", "農曆春節", "放假一日。"],
+                ["2026-02-20", "農曆春節調整放假", "放假一日。"],
+            ],
+        }
+
+    prev_ok = tc.resolve_previous_twse_trading_day("2026-02-23", fetcher=counting_success_fetcher)
+    assert prev_ok == "2026-02-11"
+    # Across 8 weekday checks in 2026 (Feb 20,19,18,17,16,13,12,11), the 2026 TWSE URL must be fetched only ONCE
+    assert len(success_calls) == 1
+
+    # 2. Failed TWSE endpoints are also cached so multi-day holiday lookback falls back to STATIC_TWSE_HOLIDAYS
+    #    without repeating failed HTTP requests on every weekday
+    fail_calls: list[str] = []
+
+    def counting_fail_fetcher(url: str, timeout: float):
+        fail_calls.append(url)
+        raise RuntimeError("simulated network outage")
+
+    prev_offline = tc.resolve_previous_twse_trading_day("2026-02-23", fetcher=counting_fail_fetcher)
+    assert prev_offline == "2026-02-11"
+    assert len(fail_calls) == len(set(fail_calls))
+    assert len(fail_calls) <= 3
+
