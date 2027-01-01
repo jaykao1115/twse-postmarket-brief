@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-31",
+  "signal_date": "2026-12-31",
+  "is_stale_date": false,
+  "strategy_version": "winning_strategy_v1",
+  "factor_mode": "history_panel_20d",
+  "guardrails": {
+    "max_price": 300.0,
+    "swing_adv20_min_twd": 30000000.0,
+    "daytrade_adv20_min_twd": 100000000.0,
+    "exclude_financials": true,
+    "exclude_punish": true,
+    "exclude_etf": true,
+    "swing_daytrade_disjoint": true
+  },
+  "regime": {
+    "is_risk_on": false,
+    "mode": "single_day_proxy_regime_gate",
+    "details": {
+      "taiex_ret": -0.006158,
+      "breadth_up": 554,
+      "breadth_down": 412,
+      "foreign_net_billion_twd": -214.71
+    }
+  },
+  "swing": {
+    "strategy_id": "sw_sector_flow_20d_k5",
+    "holding_days": 20,
+    "deploy_recommendation": "deploy_with_caution",
+    "eligible_universe_count": 269,
+    "candidates": [
+      {
+        "rank": 1,
+        "code": "3045",
+        "name": "台灣大",
+        "close": 129.0,
+        "adv20_twd": 1354155640.25,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.9398,
+        "factors": {
+          "industry_rs_20d": 1.2087,
+          "main_force_accum_5d_adv20": 2.5379,
+          "inst_flow_5d_adv20": 2.5379,
+          "risk_adj_rs_20d": 1.762,
+          "low_vol_20d": 1.8578
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 25452.6,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 2,
+        "code": "1229",
+        "name": "聯華",
+        "close": 43.55,
+        "adv20_twd": 159832851.0,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.6757,
+        "factors": {
+          "industry_rs_20d": 1.2689,
+          "main_force_accum_5d_adv20": 2.2259,
+          "inst_flow_5d_adv20": 2.3537,
+          "risk_adj_rs_20d": 1.9129,
+          "low_vol_20d": 0.5053
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 7916.63,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 3,
+        "code": "2412",
+        "name": "中華電",
+        "close": 174.5,
+        "adv20_twd": 2742195787.43,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.5582,
+        "factors": {
+          "industry_rs_20d": 0.5373,
+          "main_force_accum_5d_adv20": 1.762,
+          "inst_flow_5d_adv20": 1.8078,
+          "risk_adj_rs_20d": 2.9012,
+          "low_vol_20d": 1.1526
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 17671.37,
+        "main_force_streak_days": 0,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 4,
+        "code": "3209",
+        "name": "全科",
+        "close": 46.6,
+        "adv20_twd": 56733069.5,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.5341,
+        "factors": {
+          "industry_rs_20d": 2.5379,
+          "main_force_accum_5d_adv20": 1.1896,
+          "inst_flow_5d_adv20": 1.1709,
+          "risk_adj_rs_20d": 2.0446,
+          "low_vol_20d": 0.0186
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 587.59,
+        "main_force_streak_days": 1,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      },
+      {
+        "rank": 5,
+        "code": "9939",
+        "name": "宏全",
+        "close": 136.0,
+        "adv20_twd": 223423807.5,
+        "adv20_source": "history_panel_adv20",
+        "score": 1.4108,
+        "factors": {
+          "industry_rs_20d": 0.2065,
+          "main_force_accum_5d_adv20": 2.3537,
+          "inst_flow_5d_adv20": 2.2259,
+          "risk_adj_rs_20d": 2.3537,
+          "low_vol_20d": -0.0466
+        },
+        "is_punish": false,
+        "is_notice": false,
+        "main_force_5d_lots": 3281.34,
+        "main_force_streak_days": 4,
+        "whale_400_cum_diff_pp": null,
+        "whale_400_cum_lots": null
+      }
+    ]
+  },
+  "daytrade": {
+    "strategy_id": "dt_selective_regime_k3",
+    "holding_days": 1,
+    "deploy_recommendation": "watchlist_only_no_auto_trade",
+    "empirical_viability": "negative_net_ev",
+    "honest_assessment": "Locked OOS net CAGR is -81.17% (Sharpe -6.74) after TWSE 0.15% daytrade STT, 0.28x commission, tick spread, and 10bps/side slippage. Daily-bar T-1 signals do not overcome intraday round-trip friction; use only as a liquidity-screened watchlist, NOT automated daytrading.",
+    "regime_suppressed": true,
+    "candidates": []
+  }
+}
