@@ -1,17 +1,17 @@
 {
   "schema_version": "1.0",
-  "week_id": "2026-W52",
-  "week_start": "2026-12-21",
-  "week_end": "2026-12-25",
-  "generated_at_taipei": "2026-12-26 06:10:12 CST",
+  "week_id": "2026-W53",
+  "week_start": "2026-12-28",
+  "week_end": "2027-01-01",
+  "generated_at_taipei": "2027-01-02 10:13:05 CST",
   "mode": "propose",
   "sample_mode": false,
-  "review_json": "2026-W52/weekly_review_2026-W52.json",
-  "review_markdown": "2026-W52/weekly_review_2026-W52.md",
-  "proposed_strategy": "2026-W52/winning_strategy_proposed.json",
-  "calibration_status": "updated",
+  "review_json": "2026-W53/weekly_review_2026-W53.json",
+  "review_markdown": "2026-W53/weekly_review_2026-W53.md",
+  "proposed_strategy": "2026-W53/winning_strategy_proposed.json",
+  "calibration_status": "unchanged_insufficient_data",
   "approved": false,
-  "trading_days_found": 4,
-  "non_stale_days": 3,
-  "verifiable_picks": 33
+  "trading_days_found": 2,
+  "non_stale_days": 2,
+  "verifiable_picks": 18
 }

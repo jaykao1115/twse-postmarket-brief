@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.0",
+  "week_id": "2026-W53",
+  "week_start": "2026-12-28",
+  "week_end": "2027-01-01",
+  "dates": [
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01"
+  ],
+  "coverage": {
+    "expected_days": 5,
+    "trading_days_found": 2,
+    "non_stale_days": 2,
+    "missing_dates": [
+      "2026-12-29",
+      "2026-12-30",
+      "2027-01-01"
+    ],
+    "stale_dates": [],
+    "partial_stale_dates": [
+      "2026-12-28"
+    ],
+    "mi_index_fresh_dates": [
+      "2026-12-28",
+      "2026-12-31"
+    ],
+    "stale_source_breakdown": {
+      "2026-12-28": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    "coverage_ratio": 0.4,
+    "is_holiday_week": false,
+    "corrupted_files": []
+  },
+  "taiex_weekly": {
+    "daily_returns": {
+      "2026-12-28": -0.004461,
+      "2026-12-31": -0.006158
+    },
+    "compounded_return": -0.010592,
+    "days_with_taiex": 2
+  },
+  "overall": {
+    "total_picks": 18,
+    "verifiable_count": 18,
+    "missing_count": 0,
+    "hit_rate": 0.6111,
+    "hit_rate_open_to_close": 0.6111,
+    "hit_rate_close_to_close": 0.5,
+    "avg_realized_return": 0.000913,
+    "avg_open_to_close_ret": 0.000913,
+    "avg_close_to_close_ret": -0.004904,
+    "avg_net_ret_est": -0.004218,
+    "excess_vs_taiex": 0.000311,
+    "verdict_counts": {
+      "收盤站穩": 10,
+      "失效": 5,
+      "觸及": 2,
+      "觸發未守": 1
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "swing": {
+    "total_picks": 10,
+    "verifiable_count": 10,
+    "missing_count": 0,
+    "hit_rate": 0.5,
+    "hit_rate_open_to_close": 0.5,
+    "hit_rate_close_to_close": 0.3,
+    "avg_realized_return": -0.000214,
+    "avg_open_to_close_ret": -0.000214,
+    "avg_close_to_close_ret": -0.005731,
+    "avg_net_ret_est": -0.006012,
+    "excess_vs_taiex": -0.000422,
+    "verdict_counts": {
+      "收盤站穩": 4,
+      "失效": 3,
+      "觸及": 2,
+      "觸發未守": 1
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "daytrade": {
+    "total_picks": 8,
+    "verifiable_count": 8,
+    "missing_count": 0,
+    "hit_rate": 0.75,
+    "hit_rate_open_to_close": 0.75,
+    "hit_rate_close_to_close": 0.75,
+    "avg_realized_return": 0.002322,
+    "avg_open_to_close_ret": 0.002322,
+    "avg_close_to_close_ret": -0.00387,
+    "avg_net_ret_est": -0.001976,
+    "excess_vs_taiex": 0.001228,
+    "verdict_counts": {
+      "收盤站穩": 6,
+      "失效": 2
+    },
+    "price_cap_violations": 0,
+    "punish_violations": 0
+  },
+  "compliance": {
+    "price_cap_violations": 0,
+    "punish_violations": 0,
+    "swing_daytrade_overlaps": 0,
+    "all_compliant": true
+  },
+  "forward_returns": {
+    "fwd_3d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    },
+    "fwd_5d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    },
+    "fwd_20d_ret": {
+      "count": 0,
+      "avg": null,
+      "hit_rate": null
+    }
+  },
+  "factor_attribution": {
+    "swing": {
+      "industry_rs_20d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": 0.016336,
+        "pos_minus_neg_spread": null
+      },
+      "inst_flow_5d_adv20": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": 0.016336,
+        "pos_minus_neg_spread": null
+      },
+      "low_vol_20d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": 0.016336,
+        "pos_minus_neg_spread": null
+      },
+      "main_force_accum_5d_adv20": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": 0.016336,
+        "pos_minus_neg_spread": null
+      },
+      "risk_adj_rs_20d": {
+        "sample_count": 1,
+        "ic_pearson": null,
+        "mean_return": 0.016336,
+        "pos_minus_neg_spread": null
+      }
+    },
+    "daytrade": {}
+  },
+  "daily_breakdown": [
+    {
+      "date": "2026-12-28",
+      "status": "partial_stale",
+      "is_stale_date": false,
+      "audit_is_stale_date": true,
+      "mi_index_stale": false,
+      "audited_count": 10,
+      "taiex_ret": -0.004461,
+      "stale_sources": [
+        "twse_mi_margn",
+        "twse_twtb4u"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "status": "missing",
+      "is_stale_date": null,
+      "mi_index_stale": null,
+      "audited_count": 0,
+      "taiex_ret": null
+    },
+    {
+      "date": "2026-12-30",
+      "status": "missing",
+      "is_stale_date": null,
+      "mi_index_stale": null,
+      "audited_count": 0,
+      "taiex_ret": null
+    },
+    {
+      "date": "2026-12-31",
+      "status": "fresh",
+      "is_stale_date": false,
+      "audit_is_stale_date": false,
+      "mi_index_stale": false,
+      "audited_count": 8,
+      "taiex_ret": -0.006158,
+      "stale_sources": []
+    },
+    {
+      "date": "2027-01-01",
+      "status": "missing",
+      "is_stale_date": null,
+      "mi_index_stale": null,
+      "audited_count": 0,
+      "taiex_ret": null
+    }
+  ]
+}
